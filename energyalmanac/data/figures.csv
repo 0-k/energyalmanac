@@ -1,0 +1,21 @@
+figure,unit,label,formula,chart
+emission_intensity,g/kWh,Emission intensity,emissions / generation,total
+capacity_factor,%,Capacity factor,generation / (average capacity x hours of the year); missing if above 100 %,plants
+full_load_hours,h,Full-load hours,generation / average capacity; missing if above the hours of the year,plants
+capacity_share,%,Share of capacity,technology / total,main
+generation_share,%,Share of generation,technology / total,main
+emissions_share,%,Share of power-sector emissions,technology / total,main
+capacity_change,%,Yearly change in capacity,value / value of the previous year - 1,total
+generation_change,%,Yearly change in generation,value / value of the previous year - 1,total
+emissions_change,%,Yearly change in power-sector emissions,value / value of the previous year - 1,total
+capacity_growth,%,Average yearly growth of capacity,(last year / first year) ^ (1 / number of years) - 1,total
+generation_growth,%,Average yearly growth of generation,(last year / first year) ^ (1 / number of years) - 1,total
+emissions_growth,%,Average yearly growth of power-sector emissions,(last year / first year) ^ (1 / number of years) - 1,total
+capacity_added,GW,Net capacity added,capacity - capacity of the previous year,main
+emissions_volume_effect,Mt,Change in emissions due to the amount of generation,change in generation x average intensity of both years,total
+emissions_intensity_effect,Mt,Change in emissions due to emissions per kWh,change in intensity x average generation of both years,total
+import_share,%,Net imports as a share of demand,net imports / demand,total
+capacity_country_share,%,Country's share of the group's capacity,country / sum of the requested countries,total
+generation_country_share,%,Country's share of the group's generation,country / sum of the requested countries,total
+emissions_country_share,%,Country's share of the group's power-sector emissions,country / sum of the requested countries,total
+generation_concentration,,Concentration of the generation mix,sum of the squared shares of nine technologies (1 = only one technology),total

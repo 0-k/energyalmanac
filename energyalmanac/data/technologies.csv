@@ -22,3 +22,4 @@ other_renewables,renewables,Other renewables,,"Geothermal, tidal and wave"
 geothermal,other_renewables,Geothermal,geothermal,
 marine,other_renewables,Marine (tidal and wave),,No carrier found in the PyPSA-Earth configuration documentation
 pumped_storage,,Pumped storage,PHS,"Separate, never inside renewables or total"
+low_carbon,,Low-carbon,,"Renewables and nuclear. Only for shares, because it overlaps with other groups"

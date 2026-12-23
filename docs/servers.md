@@ -1,7 +1,7 @@
 # MCP server and HTTP API
 
-Both give the same answers from the same functions. They are read-only, never download anything, and need
-data in the cache first: `energyalmanac update`.
+Both give the same answers from the same functions. They are read-only and need data in the cache first:
+`energyalmanac update`. They only download anything if you [ask for it](#automatic-updates).
 
 | | MCP server | HTTP API |
 |---|---|---|
@@ -13,7 +13,7 @@ data in the cache first: `energyalmanac update`.
 | MCP tool | HTTP path | Purpose |
 |---|---|---|
 | `list_options` | `/options` | Valid countries, technologies, metrics and sources |
-| `get_statistics` | `/statistics` | Look up values, optionally converted to another unit |
+| `get_statistics` | `/statistics` | Look up values and [calculated figures](figures.md), convert units, or rank countries with `top` |
 | `compare_sources` | `/compare` | Compare sources and name possible causes of differences |
 | `country_profile` | `/profile` | All technologies of one country and year |
 
@@ -22,6 +22,8 @@ data in the cache first: `energyalmanac update`.
 ```bash
 curl "http://127.0.0.1:8000/statistics?country=DEU&country=FRA&metric=capacity&technology=solar&year=2024&unit=MW"
 curl "http://127.0.0.1:8000/compare?country=ESP&metric=capacity&year=2024"
+curl "http://127.0.0.1:8000/statistics?country=DEU&metric=emission_intensity&technology=total&year=2024"
+curl "http://127.0.0.1:8000/statistics?metric=capacity&technology=solar&year=2024&top=10"
 ```
 
 Every answer has `rows`, `row_count` and `sources` with release and attribution. If rows were cut, `note` says
@@ -47,9 +49,22 @@ curl -o germany.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generat
 - **CSV files are never cut.** More rows than `limit` give an error, because a file has no place for a note.
 - **Charts are PNG images** with 1920 x 1080 pixels, for a 16:9 slide. They need a single metric. Several years
   give up to 8 lines, and a single year gives bars.
-- **Without a technology**, a chart shows nine that add up to the total. For lines, the two smallest are added
+- **Without a technology**, a chart shows nine that add up to the total, or what suits a calculated figure. For lines, the two smallest are added
   up, and the label names both.
 - **Gaps are not zero.** A missing year is a gap in the line, and a missing bar says "no data".
+
+## Automatic updates
+
+They are off by default. With `--update-days 30`, a server downloads data that is older than 30 days, when it
+starts and once a day while it runs:
+
+```bash
+energyalmanac api --update-days 30
+```
+
+If a download fails, the server keeps the data it has and tries again a day later. Every answer names the release
+it used. Ember's file host asks crawlers to stay away, so choose a long interval; the files change about twice a
+month.
 
 ## Running remotely
 

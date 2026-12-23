@@ -12,28 +12,18 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 from . import schema
+from .figures import MAIN_TECHNOLOGIES
 
 MAX_LINES = 8
 MAX_CATEGORIES = 20
 MAX_BARS_PER_CATEGORY = 3
 
-#: Shown if no technology is requested. Together they are the total, without counting anything twice.
-MAIN_TECHNOLOGIES = [
-    "coal_total",
-    "gas",
-    "other_fossil",
-    "nuclear",
-    "hydro",
-    "wind",
-    "solar",
-    "bioenergy",
-    "other_renewables",
-]
-
 _TITLES = {
     "capacity": "Installed capacity",
     "generation": "Electricity generation",
     "emissions": "Power-sector emissions",
+    "demand": "Electricity demand",
+    "net_imports": "Net electricity imports",
 }
 #: Shorter than in technologies.csv, to fit next to a line or bar.
 _SHORT = {"coal_total": "Coal"}
@@ -48,6 +38,18 @@ _BASES = {
 # Neighbours in this order stay distinguishable with colour vision deficiencies, so never change it.
 _COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
 _INK, _SECONDARY, _GRID, _AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+
+
+def default_technologies(metric) -> list:
+    """What a chart of a metric shows if no technology is requested."""
+    kinds = schema.figures().set_index("figure")["chart"].to_dict()
+    kinds |= {"demand": "total", "net_imports": "total"}
+    kind = kinds.get(metric if isinstance(metric, str) else (list(metric or []) or [None])[0], "main")
+    if kind == "total":
+        return ["total"]
+    # The two groups of leftovers are too mixed for a meaningful utilisation.
+    left_out = {"other_fossil", "other_renewables"} if kind == "plants" else set()
+    return [name for name in MAIN_TECHNOLOGIES if name not in left_out]
 
 
 def draw(data: pd.DataFrame, citation: list) -> bytes:
@@ -142,6 +144,8 @@ def _lines(axes, data: pd.DataFrame, varying: list) -> None:
 
 def _name_lines(axes, table: pd.DataFrame) -> None:
     """Name and last value of every line at the right edge, connected to its end and without overlaps."""
+    # The connection has the colour of the line, because two lines can end at the same point.
+    colors = dict(zip(table, _COLORS))
     table = table.dropna(axis="columns", how="all")
     ends = pd.Series({name: table[name].dropna().iloc[-1] for name in table}).sort_values()
     bottom, top = axes.get_ylim()
@@ -168,7 +172,13 @@ def _name_lines(axes, table: pd.DataFrame) -> None:
             fontsize=10,
             color=_INK,
             annotation_clip=False,
-            arrowprops={"arrowstyle": "-", "color": _AXIS, "linewidth": 0.8, "shrinkA": 1, "shrinkB": 4},
+            arrowprops={
+                "arrowstyle": "-",
+                "color": colors[name],
+                "linewidth": 1.2,
+                "shrinkA": 1,
+                "shrinkB": 4,
+            },
         )
 
 
@@ -238,7 +248,8 @@ def _legend(axes, count: int) -> None:
 
 
 def _texts(figure, data: pd.DataFrame, citation: list) -> None:
-    title = _TITLES[data["metric"].iloc[0]]
+    titles = _TITLES | _labels(schema.figures(), "figure", "label")
+    title = titles[data["metric"].iloc[0]]
     if data["country"].nunique() == 1:
         title += f" in {data['country'].iloc[0]}"
     if data["technology"].nunique() == 1 and data["technology"].iloc[0] != "Total":
@@ -251,7 +262,11 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
         basis = next(iter(bases.values()))
     else:
         basis = ", ".join(f"{source}: {text}" for source, text in bases.items())
-    figure.text(0.03, 0.88, f"{data['unit'].iloc[0]} ({basis})", fontsize=11, color=_SECONDARY)
+    if (data["status"] == "derived").all():
+        # The label has the formula. Upper case only at its start.
+        basis = f"{data['source_label'].iloc[0].lower()}; {basis}"
+    subtitle = f"{data['unit'].iloc[0]} ({basis})".strip()
+    figure.text(0.03, 0.88, subtitle, fontsize=11 if len(subtitle) < 110 else 9, color=_SECONDARY)
     figure.text(
         0.03,
         0.03,

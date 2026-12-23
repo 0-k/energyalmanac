@@ -14,8 +14,8 @@ global,Total generation,total,
 global,Clean,,Excluded. Other grouping: renewables and nuclear
 global,Wind and solar,,Excluded. Other grouping
 global,"Hydro, bioenergy and other renewables",,Excluded. Other grouping
-global,Demand,,Excluded. Not generation
-global,Net imports,,Excluded. Not generation
+global,Demand,,Not a technology. Loaded as the metric demand
+global,Net imports,,Not a technology. Loaded as the metric net_imports
 europe,Hard coal,hard_coal,
 europe,Lignite,lignite,
 europe,Onshore wind,onwind,

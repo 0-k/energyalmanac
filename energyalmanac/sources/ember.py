@@ -56,6 +56,9 @@ _METRICS = {
     "emissions": ("Emissions (MtCO2e)", "Mt"),
 }
 
+#: Labels in the global file that are no technology -> metric. Their values are in the generation column.
+_BALANCE = {"Demand": "demand", "Net imports": "net_imports"}
+
 _COUNTRY = "Country or economy"
 _REGION = "Region"
 
@@ -87,30 +90,37 @@ def _load_file(path: Path, file: str, header: list, release: str) -> pd.DataFram
     _check_header(list(raw.columns), header, path.name)
     raw = _select_countries(raw, path.name)
     raw["technology"] = _map_labels(raw["Electricity source"], file, path.name)
-    raw = raw[raw["technology"] != ""]
 
     tables = []
+    if file == "global":
+        for label, metric in _BALANCE.items():
+            rows = raw[raw["Electricity source"] == label].assign(technology="total")
+            tables.append(_table(rows, metric, *_METRICS["generation"], release))
+    raw = raw[raw["technology"] != ""]
     for metric, (column, unit) in _METRICS.items():
-        if column not in raw:
-            continue
-        table = pd.DataFrame(
-            {
-                "country": raw["ISO 3 code"],
-                "year": raw["Year"].astype("int64"),
-                "metric": metric,
-                "technology": raw["technology"],
-                "value": schema.to_standard_unit(raw[column], unit, metric),
-                "unit": schema.UNITS[metric],
-                "source": SOURCE,
-                "release": release,
-                "source_label": raw["Electricity source"],
-                "basis": [_basis(metric, technology) for technology in raw["technology"]],
-                # The files do not say which values are estimated or preliminary.
-                "status": "unknown",
-            }
-        )
-        tables.append(table)
-    return pd.concat(tables, ignore_index=True)[schema.COLUMNS]
+        if column in raw:
+            tables.append(_table(raw, metric, column, unit, release))
+    return pd.concat(tables, ignore_index=True)
+
+
+def _table(raw: pd.DataFrame, metric: str, column: str, unit: str, release: str) -> pd.DataFrame:
+    table = pd.DataFrame(
+        {
+            "country": raw["ISO 3 code"],
+            "year": raw["Year"].astype("int64"),
+            "metric": metric,
+            "technology": raw["technology"],
+            "value": schema.to_standard_unit(raw[column], unit, metric),
+            "unit": schema.UNITS[metric],
+            "source": SOURCE,
+            "release": release,
+            "source_label": raw["Electricity source"],
+            "basis": [_basis(metric, technology) for technology in raw["technology"]],
+            # The files do not say which values are estimated or preliminary.
+            "status": "unknown",
+        }
+    )
+    return table[schema.COLUMNS]
 
 
 def _check_header(actual: list, expected: list, name: str) -> None:
@@ -149,6 +159,8 @@ def _map_labels(labels: pd.Series, file: str, name: str) -> pd.Series:
 def _basis(metric: str, technology: str) -> str:
     if metric == "emissions":
         return "lifecycle_co2e"
+    if metric == "net_imports":
+        return "unknown"
     if metric == "capacity" and technology in _NET_CAPACITY:
         return "net"
     # Ember aims for gross generation, but its US figures match EIA's net generation.

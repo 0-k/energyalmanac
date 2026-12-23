@@ -66,6 +66,8 @@ def compare(country=None, metric=None, year=None, technology=None, sources=("emb
         for name, value in filters.items()
     }
     technologies = filters.pop("technology")
+    if metric is not None:
+        query.check_known(query.as_list(filters["metric"]), {name: name for name in schema.UNITS}, "metric")
     if technologies is not None:
         known = schema.technologies().set_index("code")["label"].to_dict()
         query.check_known(query.as_list(technologies), known, "technology")

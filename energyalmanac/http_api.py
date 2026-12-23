@@ -52,10 +52,13 @@ def statistics(
     year: Annotated[Optional[list[int]], Query()] = None,
     source: Annotated[list[str], Query()] = ["ember"],
     unit: service.Unit = None,
+    top: service.Top = None,
     limit: service.Limit = 200,
     format: service.Format = "json",
 ) -> Response:
-    return _respond(service.get_statistics(country, metric, technology, year, source, unit, limit, format))
+    return _respond(
+        service.get_statistics(country, metric, technology, year, source, unit, top, limit, format)
+    )
 
 
 @app.get("/compare", description=service.compare_sources.__doc__)

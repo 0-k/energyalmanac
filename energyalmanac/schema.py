@@ -14,12 +14,15 @@ CITATION = f"energyalmanac {__version__}, https://github.com/0-k/energyalmanac"
 
 DATA_DIR = Path(__file__).parent / "data"
 
-UNITS = {"capacity": "GW", "generation": "TWh", "emissions": "Mt"}
+#: Demand and net imports only have the technology "total".
+UNITS = {"capacity": "GW", "generation": "TWh", "emissions": "Mt", "demand": "TWh", "net_imports": "TWh"}
 
 BASES = {
     "capacity": {"ac", "dc", "mixed", "net", "gross", "unknown"},
     "generation": {"gross", "net", "mixed", "unknown"},
     "emissions": {"combustion_co2", "lifecycle_co2e", "unknown"},
+    "demand": {"gross", "net", "mixed", "unknown"},
+    "net_imports": {"unknown"},
 }
 
 # "derived" marks sums that energyalmanac calculated because the source does not report them.
@@ -85,6 +88,11 @@ def upstream(source: str) -> pd.DataFrame:
 def reasons() -> pd.DataFrame:
     """Reason codes of ``compare`` with their explanation."""
     return _read_data("reasons.csv").copy()
+
+
+def figures() -> pd.DataFrame:
+    """Figures that energyalmanac calculates, with the technologies that a chart shows by default."""
+    return _read_data("figures.csv").copy()
 
 
 def add_derived(df: pd.DataFrame) -> pd.DataFrame:

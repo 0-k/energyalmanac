@@ -7,6 +7,18 @@ from . import cache
 from ._version import __version__
 
 
+def _days(text: str) -> int:
+    days = int(text)
+    if days < 1:
+        raise ValueError
+    return days
+
+
+def _start_updates(options) -> None:
+    if options.update_days is not None:
+        cache.keep_updated(options.update_days)
+
+
 def main(arguments=None) -> int:
     parser = argparse.ArgumentParser(prog="energyalmanac", description="National electricity statistics.")
     parser.add_argument("--version", action="version", version=__version__)
@@ -21,6 +33,12 @@ def main(arguments=None) -> int:
     for server in (mcp, api):
         server.add_argument("--host", default="127.0.0.1", help="HTTP address (default: %(default)s)")
         server.add_argument("--port", type=int, default=8000, help="HTTP port (default: %(default)s)")
+        server.add_argument(
+            "--update-days",
+            type=_days,
+            metavar="DAYS",
+            help="download data that is older than this, at the start and while running (default: never)",
+        )
     options = parser.parse_args(arguments)
 
     if options.command in {"update", "import-irena"}:
@@ -38,10 +56,12 @@ def main(arguments=None) -> int:
         if options.command == "api":
             from . import http_api
 
+            _start_updates(options)
             http_api.run(options.host, options.port)
         else:
             from . import mcp_server
 
+            _start_updates(options)
             if options.http:
                 mcp_server.run_http(options.host, options.port)
             else:

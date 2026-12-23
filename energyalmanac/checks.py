@@ -124,6 +124,7 @@ def _fleets(data: pd.DataFrame) -> pd.DataFrame:
 def _negative_values(data: pd.DataFrame) -> pd.DataFrame:
     # Pumped-storage generation is net of pumping.
     allowed = (data["technology"] == "pumped_storage") & (data["metric"] == "generation")
+    allowed |= data["metric"] == "net_imports"
     rows = data[(data["value"] < 0) & ~allowed]
     message = [
         f"{metric} is negative: {value:g} {unit}"

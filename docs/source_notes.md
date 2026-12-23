@@ -75,7 +75,7 @@ The European file has the same columns **except `Capacity (GW)`, which is missin
 | `Fossil`, `Renewables`, `Total generation` | both | `fossil`, `renewables`, `total` |
 | `Clean`, `Wind and solar`, `Hydro, bioenergy and other renewables` | both | exclude (other groupings) |
 | `Thermal` | Europe | exclude (other grouping) |
-| `Demand`, `Net imports` | both | exclude (not generation) |
+| `Demand`, `Net imports` | both | no technology; the metrics `demand` and `net_imports`, from the global file |
 
 - **`Is aggregated source` cannot be used to select the detailed rows.** In the European file `Hard coal` is flagged `True` but `Lignite` is `False`. In both files `Net imports` is `False`. Select by label.
 - All negative generation values are `Net imports`.
