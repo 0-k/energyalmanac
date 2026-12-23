@@ -70,13 +70,17 @@ def compare(country=None, metric=None, year=None, technology=None, sources=("emb
     if technologies is not None:
         known = schema.technologies().set_index("code")["label"].to_dict()
         query.check_known(query.as_list(technologies), known, "technology")
-    # All technologies are needed to choose the level of comparison and to explain differences.
+    # All technologies are needed to choose the level of comparison, and earlier years to explain differences.
     data = {name: query.get(**filters, source=name) for name in sources}
-    tables = [_compare_pair(data[a], data[b], technologies) for a, b in combinations(sources, 2)]
+    history = {name: query.get(**{**filters, "year": None}, source=name) for name in sources}
+    tables = [
+        _compare_pair(data[a], data[b], technologies, _Context(history[a], history[b]))
+        for a, b in combinations(sources, 2)
+    ]
     return pd.concat(tables, ignore_index=True)
 
 
-def _compare_pair(a: pd.DataFrame, b: pd.DataFrame, technology) -> pd.DataFrame:
+def _compare_pair(a: pd.DataFrame, b: pd.DataFrame, technology, context: "_Context") -> pd.DataFrame:
     keys = ["country", "year", "metric", "technology"]
     columns = [*keys, "value", "basis", "source", "release"]
     both = a[[*columns, "unit"]].merge(b[columns], on=keys, how="outer", suffixes=("_a", "_b"))
@@ -88,17 +92,12 @@ def _compare_pair(a: pd.DataFrame, b: pd.DataFrame, technology) -> pd.DataFrame:
             both[f"{name}_{side}"] = table[name].iloc[0] if len(table) else None
     both["unit"] = both["metric"].map(schema.UNITS)
 
-    limits = thresholds()["compare"]
     both["difference"] = both["value_b"] - both["value_a"]
     base = both["value_a"].abs().where(both["value_a"] != 0)
     both["relative_difference"] = (both["difference"] / base).where(both["difference"] != 0, 0.0)
     both.loc[both["difference"].isna(), "relative_difference"] = np.nan
-    size = both["difference"].abs()
-    both["agrees"] = (size <= limits["agree_absolute"]) | (
-        size <= limits["agree_relative"] * both["value_a"].abs()
-    )
+    both["agrees"] = [context.agree(a, b) for a, b in zip(both["value_a"], both["value_b"])]
 
-    context = _Context(a, b)
     details = [context.explain(row) for row in both.to_dict("records")]
     both["comparable"] = [comparable for comparable, _, _ in details]
     both["reasons"] = [reasons for _, reasons, _ in details]
@@ -130,8 +129,15 @@ class _Context:
         self.names = [table["source"].iloc[0] if len(table) else None for table in (a, b)]
         keys = ["country", "year", "metric", "technology"]
         self.values = [table.set_index(keys)["value"].to_dict() for table in (a, b)]
+        self.last_year = min((table["year"].max() for table in (a, b) if len(table)), default=0)
         self.waste_in = schema.source_info().set_index("source")["waste_in"].to_dict()
         self.upstream = [_Upstream(name) for name in self.names]
+
+    def agree(self, value_a: float, value_b: float) -> bool:
+        """Whether two values agree within the limits. A missing value agrees with nothing."""
+        difference = abs(value_b - value_a)
+        relative = self.limits["agree_relative"] * abs(value_a)
+        return bool(difference <= self.limits["agree_absolute"] or difference <= relative)
 
     def explain(self, row: dict) -> tuple:
         """Return ``comparable``, the reason codes and the shared upstream sources of one row."""
@@ -151,6 +157,7 @@ class _Context:
     def _causes(self, row: dict, upstream: list) -> list:
         rules = {
             "category_scope": self._category_scope(row),
+            "different_vintage": self._different_vintage(row, upstream),
             "emissions_scope": row["metric"] == "emissions" and self._basis_conflicts(row),
             "gross_net": self._gross_net(row, upstream),
             "pumped_storage": self._pumped_storage(row),
@@ -200,6 +207,22 @@ class _Context:
             return False
         opposite = [self._value(side, row, elsewhere, default=np.nan) for side in (low, high)]
         return np.isnan(opposite).any() or opposite[0] > opposite[1]
+
+    def _different_vintage(self, row: dict, upstream: list) -> bool:
+        """One source takes this value from the other, and only the most recent years differ.
+
+        A different definition would show in all years, so one of the recent values is probably older or
+        estimated.
+        """
+        if not {name.upper() for name in self.names} & upstream[0] & upstream[1]:
+            return False
+        recent = self.last_year - self.limits["vintage_years"]
+        earlier = range(recent - self.limits["vintage_agreement_years"] + 1, recent + 1)
+        return row["year"] > recent and all(self._agreed_in(row, year) for year in earlier)
+
+    def _agreed_in(self, row: dict, year: int) -> bool:
+        values = [self._value(side, {**row, "year": year}, row["technology"], np.nan) for side in (0, 1)]
+        return self.agree(*values)
 
     def _gross_net(self, row: dict, upstream: list) -> bool:
         low, shortfall = self._shortfall(row)

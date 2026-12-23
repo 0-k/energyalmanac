@@ -1,5 +1,6 @@
 code,kind,explanation
 category_scope,cause,"The sources may draw the category differently: one counts waste as bioenergy, the other as other fossil"
+different_vintage,cause,"One source takes this value from the other and they agreed until recently, so one may hold an older or estimated value"
 emissions_scope,cause,"One source reports combustion CO2, the other lifecycle CO2e"
 gross_net,cause,The higher value may be gross and the lower one net of the plants' own use
 pumped_storage,cause,One value may include pumped storage that the other source reports separately
