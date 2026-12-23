@@ -56,6 +56,23 @@ print(germany.loc["lignite", "parent"])  # coal_total
 print(ea.sources()["attribution"].item())  # Ember, Yearly Electricity Data, CC-BY-4.0
 ```
 
+`check` lists implausible values. It only flags them, and a finding is a reason to look closer, not
+proof of an error:
+
+```python
+import energyalmanac as ea
+
+for message in ea.check(country="KEN", year=2024)["message"]:
+    print("-", message)
+```
+
+```text
+- Capacity is zero, but generation is 6 TWh
+- Capacity factor 0.56 is above the typical 0.5: 2.17 TWh from 0.44 GW
+```
+
+The rules and thresholds are described in [docs/checks.md](docs/checks.md).
+
 ## Reading the numbers
 
 - **Technologies form a tree** ([technologies.csv](energyalmanac/data/technologies.csv)). Tables

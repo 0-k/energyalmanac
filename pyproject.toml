@@ -45,7 +45,7 @@ version = { attr = "energyalmanac._version.__version__" }
 include = ["energyalmanac*"]
 
 [tool.setuptools.package-data]
-energyalmanac = ["data/*.csv"]
+energyalmanac = ["data/*.csv", "data/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

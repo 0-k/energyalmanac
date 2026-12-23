@@ -1,0 +1,35 @@
+# Thresholds of the plausibility checks, tuned on Ember's release of 2026-12-01.
+# See docs/checks.md for the number of findings.
+
+[capacity_factor]
+# Generation divided by average capacity x 8760 h. Leap years add 0.3 %, which this ignores.
+maximum = 1.0
+# Ember rounds capacity to 0.01 GW, so the capacity factor of smaller fleets is mostly noise.
+min_capacity_GW = 0.1
+
+# Typical range of the national, annual capacity factor. These are judgements, not physical limits.
+# Low values are only checked where they are unusual: many thermal plants are reserves.
+[capacity_factor.typical]
+solar = { min = 0.05, max = 0.35 }
+wind = { min = 0.10, max = 0.50 }
+onwind = { min = 0.10, max = 0.50 }
+offwind = { min = 0.15, max = 0.60 }
+hydro = { max = 0.90 }
+nuclear = { min = 0.30 }
+coal_total = { max = 0.95 }
+gas = { max = 0.95 }
+
+[missing_capacity]
+# Both must be exceeded.
+min_generation_TWh = 0.1
+min_share_of_total = 0.01
+
+[sum_of_parts]
+# Both must be exceeded. The absolute one allows for rounding of the parts.
+relative = 0.01
+absolute = 0.01
+
+[capacity_fall]
+# Both must be exceeded.
+relative = 0.20
+min_fall_GW = 0.1
