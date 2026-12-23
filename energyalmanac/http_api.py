@@ -1,0 +1,70 @@
+"""HTTP API for other programs, with the same answers as the MCP server.
+
+Start it with ``energyalmanac api``. It is read-only, has no authentication, and leaves out sources
+that may not be redistributed.
+"""
+
+from typing import Annotated, Optional
+
+import uvicorn
+from fastapi import FastAPI, Query
+from fastapi.responses import JSONResponse
+
+from . import cache, service
+from ._version import __version__
+
+app = FastAPI(title="energyalmanac", version=__version__, description=service.INSTRUCTIONS)
+
+# In a URL, several values are written as country=DEU&country=FRA.
+Codes = Annotated[Optional[list[str]], Query()]
+
+
+@app.exception_handler(ValueError)
+@app.exception_handler(TypeError)
+def _invalid_request(request, error) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=400)
+
+
+@app.exception_handler(cache.CacheEmptyError)
+def _no_data(request, error) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=503)
+
+
+@app.get("/options", description=service.list_options.__doc__)
+def options(search: service.Search = None) -> dict:
+    return service.list_options(search)
+
+
+@app.get("/statistics", description=service.get_statistics.__doc__)
+def statistics(
+    country: Codes = None,
+    metric: Codes = None,
+    technology: Codes = None,
+    year: Annotated[Optional[list[int]], Query()] = None,
+    source: Annotated[list[str], Query()] = ["ember"],
+    unit: service.Unit = None,
+    limit: service.Limit = 200,
+) -> dict:
+    return service.get_statistics(country, metric, technology, year, source, unit, limit)
+
+
+@app.get("/compare", description=service.compare_sources.__doc__)
+def compare(
+    country: Codes = None,
+    metric: Codes = None,
+    technology: Codes = None,
+    year: Annotated[Optional[list[int]], Query()] = None,
+    source: Annotated[list[str], Query(description="Two or more sources")] = ["ember", "eia"],
+    limit: service.Limit = 200,
+) -> dict:
+    return service.compare_sources(country, metric, technology, year, source, limit)
+
+
+@app.get("/profile", description=service.country_profile.__doc__)
+def profile(country: str, year: int, source: str = "ember") -> dict:
+    return service.country_profile(country, year, source)
+
+
+def run(host: str, port: int) -> None:
+    """Serve until interrupted."""
+    uvicorn.run(app, host=host, port=port)

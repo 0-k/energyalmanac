@@ -4,9 +4,12 @@ National electricity statistics for energy modelers: installed capacity, annual 
 power-sector emissions by country, technology and year. All values share one tidy schema, and every
 row names its source, release and definition.
 
-**Status:** early development, with two sources: [Ember](https://ember-energy.org/) and the
-[U.S. Energy Information Administration](https://www.eia.gov/international/) (EIA). Plans are in the
-[design document](docs/design.md).
+You can use it from Python, through an [MCP server for AI assistants](#use-with-an-ai-assistant) or through an
+[HTTP API](#http-api).
+
+**Status:** early development. The sources are [Ember](https://ember-energy.org/) and the
+[U.S. Energy Information Administration](https://www.eia.gov/international/) (EIA). Files that you export
+from [IRENASTAT](docs/irena.md) can be added. Plans are in the [design document](docs/design.md).
 
 ## Installation
 
@@ -18,7 +21,7 @@ pip install git+https://github.com/0-k/energyalmanac
 
 ## Usage
 
-Download the data once. Only `update` uses the network, and older releases stay in the cache.
+Download the data once, in Python or with `energyalmanac update` in a terminal. Only `update` uses the network, and older releases stay in the cache.
 
 ```python
 import energyalmanac as ea
@@ -31,13 +34,17 @@ print(solar["value"].item(), solar["unit"].item(), solar["basis"].item())  # 91.
 ```
 
 `get` returns one row per value. Each filter takes one value or several, and unknown values raise an
-error with suggestions:
+error with suggestions. `unit` converts the values with
+[energyunits](https://github.com/0-k/energyunits):
 
 ```python
 import energyalmanac as ea
 
 wind = ea.get(country=["DEU", "KEN"], metric="generation", technology="wind", year=range(2023, 2025))
 print(len(wind))  # 4
+
+solar = ea.get(country="DEU", metric="capacity", technology="solar", year=2024, unit="MW")
+print(solar["value"].item(), solar["unit"].item())  # 91200.0 MW
 
 try:
     ea.get(country="Germany")
@@ -94,6 +101,42 @@ for message in ea.check(country="KEN", year=2024)["message"]:
 
 The rules and thresholds are described in [docs/checks.md](docs/checks.md).
 
+## Use with an AI assistant
+
+The package includes an [MCP](https://modelcontextprotocol.io/) server, so an assistant can look up and
+compare the statistics with their units, definitions and attribution:
+
+```bash
+pip install "energyalmanac[mcp] @ git+https://github.com/0-k/energyalmanac"
+energyalmanac update
+```
+
+Then add the server to your assistant. Many clients use this format:
+
+```json
+{
+  "mcpServers": {
+    "energyalmanac": {"command": "energyalmanac", "args": ["mcp"]}
+  }
+}
+```
+
+If the client does not find the command, use its full path. The server is read-only and never downloads
+anything.
+
+## HTTP API
+
+Other programs can get the same answers as JSON:
+
+```bash
+pip install "energyalmanac[api] @ git+https://github.com/0-k/energyalmanac"
+energyalmanac update
+energyalmanac api
+curl "http://127.0.0.1:8000/statistics?country=ESP&metric=capacity&technology=solar&year=2024"
+```
+
+All paths, and how to run either server remotely, are in [docs/servers.md](docs/servers.md).
+
 ## Reading the numbers
 
 - **Technologies form a tree** ([technologies.csv](energyalmanac/data/technologies.csv)). Tables
@@ -130,4 +173,7 @@ black . && isort . && flake8
 
 The code is MIT licensed, see [LICENSE](LICENSE). The data keeps the licence of its source: Ember's
 data is [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) and must be attributed. EIA's data is
-in the public domain, and EIA asks for attribution.
+in the public domain, and EIA asks for attribution. IRENA's data is not included and may not be
+redistributed without permission.
+
+To cite the software, see [CITATION.cff](CITATION.cff). Please also cite the source of the data.

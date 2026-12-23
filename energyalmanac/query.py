@@ -6,6 +6,7 @@ from collections.abc import Iterable
 from typing import Optional
 
 import pandas as pd
+from energyunits import EnergyUnitsError, Quantity
 
 from . import cache, schema
 
@@ -40,8 +41,22 @@ def _check_years(years: list, data: pd.DataFrame) -> None:
             raise ValueError(f"Unknown year {year!r}. The data covers {first} to {last}.")
 
 
+def cached_sources() -> list:
+    """Sources with at least one cached release, or an error if there are none."""
+    found = [name for name in schema.source_info()["source"] if cache.releases(name)]
+    if not found:
+        raise cache.CacheEmptyError("No data yet. Download it with: energyalmanac.update('ember')")
+    return found
+
+
 def get(
-    country=None, metric=None, technology=None, year=None, source="ember", release: Optional[str] = None
+    country=None,
+    metric=None,
+    technology=None,
+    year=None,
+    source="ember",
+    release: Optional[str] = None,
+    unit: Optional[str] = None,
 ) -> pd.DataFrame:
     """Statistics as a long table with one value per row.
 
@@ -50,8 +65,9 @@ def get(
         metric: ``"capacity"`` (GW), ``"generation"`` (TWh) and/or ``"emissions"`` (Mt).
         technology: Technology code(s), e.g. ``"solar"``.
         year: Year(s), e.g. ``2024`` or ``range(2015, 2025)``.
-        source: Source name(s).
+        source: Source name(s). ``None`` means all with cached data.
         release: Cached release of the source. The default is the latest.
+        unit: Convert the values with energyunits, e.g. to ``"MW"`` or ``"PJ"``. Needs a single metric.
 
     Every filter accepts one value or an iterable, and ``None`` means all. Unknown values raise a
     ``ValueError``. Valid values without data give an empty table and a warning. A missing value is
@@ -60,7 +76,7 @@ def get(
     The technologies include aggregates and their parts, so do not sum over all of them.
     """
     info = schema.source_info().set_index("source")
-    source_names = list(info.index) if source is None else as_list(source)
+    source_names = cached_sources() if source is None else as_list(source)
     check_known(source_names, info["name"].to_dict(), "source")
     data = pd.concat([cache.read(name, release) for name in source_names], ignore_index=True)
 
@@ -83,8 +99,23 @@ def get(
     result = data[selected].reset_index(drop=True)
     if result.empty:
         warnings.warn("No data for this combination of filters.", stacklevel=2)
+    if unit is not None:
+        result = _convert(result, unit)
     result.attrs["attribution"] = [info.loc[name, "attribution"] for name in source_names]
     return result
+
+
+def _convert(data: pd.DataFrame, unit: str) -> pd.DataFrame:
+    units = data["unit"].unique()
+    if len(units) > 1:
+        raise ValueError(f"A unit needs a single metric, but the result has values in {', '.join(units)}")
+    if len(units) == 0:
+        return data
+    try:
+        values = Quantity(data["value"].to_numpy(), units[0]).to(unit).value
+    except EnergyUnitsError as error:
+        raise ValueError(f"Cannot convert {units[0]} to {unit!r}: {error}") from error
+    return data.assign(value=values, unit=unit)
 
 
 def profile(country: str, year: int, source: str = "ember", release: Optional[str] = None) -> pd.DataFrame:

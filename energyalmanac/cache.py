@@ -19,11 +19,15 @@ import pandas as pd
 import platformdirs
 import requests
 
+from . import schema
 from ._version import __version__
-from .sources import eia, ember
+from .sources import eia, ember, irena
 
-_SOURCES = {module.SOURCE: module for module in (ember, eia)}
+_SOURCES = {module.SOURCE: module for module in (ember, eia, irena)}
 _TIMEOUT_SECONDS = 120
+
+#: Sources that :func:`update` can download.
+DOWNLOADABLE = [name for name, module in _SOURCES.items() if module.FILES]
 
 
 class CacheEmptyError(RuntimeError):
@@ -61,9 +65,54 @@ def update(source: str) -> str:
     Returns:
         The name of the release, e.g. ``"2026-12-01"``.
     """
-    if source not in _SOURCES:
-        raise ValueError(f"Unknown source {source!r}. Available sources: {sorted(_SOURCES)}")
+    if source not in DOWNLOADABLE:
+        hint = " Use load_irena with files that you downloaded." if source == irena.SOURCE else ""
+        raise ValueError(f"Cannot download {source!r}. Available sources: {DOWNLOADABLE}.{hint}")
     module = _SOURCES[source]
+
+    def fetch(directory: Path) -> Optional[datetime]:
+        modified = [_download(url, directory / name) for name, url in module.FILES.items()]
+        return max((time for time in modified if time is not None), default=None)
+
+    return _add_release(module, fetch, urls=module.FILES)
+
+
+def load_irena(*paths, areas: Optional[dict] = None) -> str:
+    """Add IRENASTAT files that you downloaded to the cache as one release.
+
+    Args:
+        paths: One or more CSV files, for example one with capacity and one with generation.
+        areas: ISO codes of area names that energyalmanac does not know, or ``None`` to skip an
+            area, e.g. ``{"World": None}``.
+
+    IRENA does not allow automated access, so nothing is downloaded. ``docs/irena.md`` describes how
+    to export the files. The release is named after the date of the newest file.
+
+    Returns:
+        The name of the release, e.g. ``"2026-07-15"``.
+    """
+    paths = [Path(path) for path in paths]
+    if not paths:
+        raise TypeError("load_irena needs at least one file")
+    areas = dict(areas or {})
+    unknown = sorted({code for code in areas.values() if code} - set(schema.countries()["country"]))
+    if unknown:
+        raise ValueError(f"Unknown country codes in areas: {unknown}")
+
+    def fetch(directory: Path) -> datetime:
+        for number, path in enumerate(paths, start=1):
+            shutil.copyfile(path, directory / f"{number}-{path.stem}.csv")
+        if areas:
+            text = json.dumps(areas, indent=2, sort_keys=True, ensure_ascii=False)
+            (directory / irena.AREAS_FILE).write_text(text, encoding="utf-8")
+        return datetime.fromtimestamp(max(path.stat().st_mtime for path in paths), timezone.utc)
+
+    return _add_release(irena, fetch, files=[path.name for path in paths])
+
+
+def _add_release(module, fetch, **details) -> str:
+    """Let ``fetch`` put the raw files into a directory, and cache them unless they are known."""
+    source = module.SOURCE
     source_dir = cache_dir() / source
     source_dir.mkdir(parents=True, exist_ok=True)
 
@@ -72,20 +121,18 @@ def update(source: str) -> str:
         directory = Path(temporary) / "release"
         directory.mkdir()
         retrieved = datetime.now(timezone.utc)
-        modified = [_download(url, directory / name) for name, url in module.FILES.items()]
-        hashes = {name: _sha256(directory / name) for name in module.FILES}
+        date = fetch(directory) or retrieved
+        hashes = {path.name: _sha256(path) for path in sorted(directory.iterdir())}
         for release in releases(source):
             if read_meta(source, release)["sha256"] == hashes:
                 return release
 
-        known = [time for time in modified if time is not None]
-        date = max(known) if known else retrieved
         release = _new_release_name(source, date.strftime("%Y-%m-%d"))
         meta = {
             "source": source,
             "release": release,
             "retrieved": retrieved.isoformat(timespec="seconds"),
-            "urls": module.FILES,
+            **details,
             "sha256": hashes,
         }
         _build(module, directory, meta)
@@ -129,9 +176,11 @@ def read(source: str, release: Optional[str] = None) -> pd.DataFrame:
     """Statistics of a cached release, by default the latest."""
     available = releases(source)
     if not available:
-        raise CacheEmptyError(
-            f"No data for {source!r} yet. Download it with: energyalmanac.update({source!r})"
+        how = (
+            "Download it with: energyalmanac.update" if source in DOWNLOADABLE else "See energyalmanac.load_"
         )
+        how += f"({source!r})" if source in DOWNLOADABLE else source
+        raise CacheEmptyError(f"No data for {source!r} yet. {how}")
     release = available[-1] if release is None else release
     if release not in available:
         raise ValueError(f"Unknown release {release!r} of {source!r}. Cached releases: {available}")

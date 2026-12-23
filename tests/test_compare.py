@@ -27,14 +27,16 @@ def reasons(metric, ember, eia, technology, country="DEU", year=2020):
     pair = [
         table(source, metric, values, country, year) for source, values in (("ember", ember), ("eia", eia))
     ]
-    return module._compare_pair(*pair, technology, module._Context(*pair))["reasons"].item()
+    return module._compare_pair(*pair, technology, module._Context(*pair, ["ember", "eia"]))["reasons"].item()
 
 
 def test_differences():
     pair = table("ember", "generation", {"gas": 50, "wind": 0}), table(
         "eia", "generation", {"gas": 60, "wind": 1}
     )
-    result = module._compare_pair(*pair, None, module._Context(*pair)).set_index("technology")
+    result = module._compare_pair(*pair, None, module._Context(*pair, ["ember", "eia"])).set_index(
+        "technology"
+    )
     assert result.loc["gas", "difference"] == 10
     assert result.loc["gas", "relative_difference"] == pytest.approx(0.2)
     assert np.isnan(result.loc["wind", "relative_difference"])  # there is no share of zero
@@ -128,7 +130,9 @@ def vintage(country="DZA", year=2024, before=10.0, technology="wind"):
         eia.append(table("eia", "generation", {technology: before if y == 2020 else 10}, country, y))
     history = [pd.concat(tables, ignore_index=True) for tables in (ember, eia)]
     pair = [values[values["year"] == year] for values in history]
-    return module._compare_pair(*pair, technology, module._Context(*history))["reasons"].item()
+    return module._compare_pair(*pair, technology, module._Context(*history, ["ember", "eia"]))[
+        "reasons"
+    ].item()
 
 
 def test_different_vintage():
@@ -201,3 +205,10 @@ def test_upstream_file():
     # Every country has a default for capacity.
     defaults = upstream[(upstream["metric"] == "capacity") & (upstream["technology"] == "")]
     assert set(defaults["country"]) == ember_countries and defaults["country"].is_unique
+
+
+@pytest.mark.filterwarnings("ignore:No data")
+def test_a_source_without_any_data(both):
+    row = ea.compare(country="DEU", metric="emissions", technology="gas", year=2024).iloc[0]
+    assert row["reasons"] == ["missing_value"]
+    assert (row["source_b"], row["release_b"]) == ("eia", None)

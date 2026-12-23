@@ -1,0 +1,52 @@
+"""MCP server that lets an AI assistant look up and compare the cached statistics.
+
+Start it with ``energyalmanac mcp``, or with ``--http`` to serve clients over a network.
+The tools are the functions in ``service``.
+"""
+
+import functools
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp_types import ToolAnnotations
+
+from . import cache, service
+from ._version import __version__
+
+server = MCPServer("energyalmanac", version=__version__, instructions=service.INSTRUCTIONS)
+
+
+def _add_tool(function, title: str) -> None:
+    """Register a read-only tool that shows the message of an expected error to the assistant."""
+
+    @functools.wraps(function)
+    def tool(*args, **kwargs):
+        try:
+            return function(*args, **kwargs)
+        except cache.CacheEmptyError as error:
+            raise ToolError(
+                f"{error} The user has to do this, for example with: energyalmanac update"
+            ) from error
+        except (ValueError, TypeError) as error:
+            raise ToolError(str(error)) from error
+
+    annotations = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
+    server.tool(title=title, annotations=annotations)(tool)
+
+
+_add_tool(service.list_options, "List options")
+_add_tool(service.get_statistics, "Get electricity statistics")
+_add_tool(service.compare_sources, "Compare sources")
+_add_tool(service.country_profile, "Show country profile")
+
+
+def run() -> None:
+    """Serve one local client over stdio, with all sources in its user's cache."""
+    service.allow_restricted = True
+    server.run("stdio")
+
+
+def run_http(host: str, port: int) -> None:
+    """Serve any number of clients at ``/mcp``, only with sources that may be redistributed."""
+    # Without sessions, the server can be restarted or run in several copies.
+    server.run("streamable-http", host=host, port=port, stateless_http=True, json_response=True)

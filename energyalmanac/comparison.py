@@ -1,7 +1,6 @@
 """Compare sources side by side and name possible causes of the differences."""
 
 from itertools import combinations
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -74,7 +73,7 @@ def compare(country=None, metric=None, year=None, technology=None, sources=("emb
     data = {name: query.get(**filters, source=name) for name in sources}
     history = {name: query.get(**{**filters, "year": None}, source=name) for name in sources}
     tables = [
-        _compare_pair(data[a], data[b], technologies, _Context(history[a], history[b]))
+        _compare_pair(data[a], data[b], technologies, _Context(history[a], history[b], [a, b]))
         for a, b in combinations(sources, 2)
     ]
     return pd.concat(tables, ignore_index=True)
@@ -87,9 +86,9 @@ def _compare_pair(a: pd.DataFrame, b: pd.DataFrame, technology, context: "_Conte
     both = both[both["value_a"].notna() | both["value_b"].notna()]
     both = both[_selected(both, a, b, technology)]
     # An outer merge leaves gaps where a source has no row at all.
-    for side, table in (("a", a), ("b", b)):
-        for name in ("source", "release"):
-            both[f"{name}_{side}"] = table[name].iloc[0] if len(table) else None
+    for side, table, name in zip("ab", (a, b), context.names):
+        both[f"source_{side}"] = name
+        both[f"release_{side}"] = table["release"].iloc[0] if len(table) else None
     both["unit"] = both["metric"].map(schema.UNITS)
 
     both["difference"] = both["value_b"] - both["value_a"]
@@ -124,9 +123,9 @@ def _selected(both: pd.DataFrame, a: pd.DataFrame, b: pd.DataFrame, technology) 
 class _Context:
     """What the rules need to know besides the two values of a row."""
 
-    def __init__(self, a: pd.DataFrame, b: pd.DataFrame):
+    def __init__(self, a: pd.DataFrame, b: pd.DataFrame, names: list):
         self.limits = thresholds()["compare"]
-        self.names = [table["source"].iloc[0] if len(table) else None for table in (a, b)]
+        self.names = names
         keys = ["country", "year", "metric", "technology"]
         self.values = [table.set_index(keys)["value"].to_dict() for table in (a, b)]
         self.last_year = min((table["year"].max() for table in (a, b) if len(table)), default=0)
@@ -188,6 +187,8 @@ class _Context:
 
     def _waste_differs(self, technology: str) -> bool:
         categories = [self.waste_in[name] for name in self.names]
+        if "" in categories:  # not documented
+            return False
         return categories[0] != categories[1] and any(technology in _WITH_WASTE[name] for name in categories)
 
     def _category_scope(self, row: dict) -> bool:
@@ -268,8 +269,8 @@ class _Context:
 class _Upstream:
     """Known upstream sources. A source without a documented upstream only counts as its own origin."""
 
-    def __init__(self, source: Optional[str]):
-        self.own = {source.upper()} if source else set()
+    def __init__(self, source: str):
+        self.own = {source.upper()}
         self.rows = {}
         if source == "ember":
             for row in schema.upstream(source).to_dict("records"):

@@ -76,3 +76,13 @@ def test_sources():
 def test_sources_without_cached_data(tmp_path, monkeypatch):
     monkeypatch.setenv("ENERGYALMANAC_CACHE_DIR", str(tmp_path / "empty"))
     assert ea.sources()["release"].isna().all()
+
+
+def test_unit(ember):
+    filters = {"country": "DEU", "technology": "solar", "year": 2024}
+    capacity = ea.get(**filters, metric="capacity", unit="MW")
+    assert (capacity["value"].item(), capacity["unit"].item()) == (91200, "MW")
+    with pytest.raises(ValueError, match="single metric"):
+        ea.get(**filters, unit="MW")
+    with pytest.raises(ValueError, match="Cannot convert GW"):
+        ea.get(**filters, metric="capacity", unit="TWh")
