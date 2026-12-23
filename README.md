@@ -68,6 +68,25 @@ imports = ea.get(country="DEU", metric="import_share", year=2024)
 print(round(imports["value"].item(), 1), imports["unit"].item())  # 5.1 %
 ```
 
+`lcoe` gives the levelised cost of electricity of new power plants and its parts, for 21 countries in 2025. It
+needs no download:
+
+```python
+import energyalmanac as ea
+
+for row in ea.lcoe("FRA", ["onwind", "gas_ccgt", "nuclear_near_term"]).itertuples():
+    print(f"{row.label}: {row.value:.0f} {row.unit}, of which investment {row.investment:.0f}")
+```
+
+```text
+Nuclear, near term: 141 USD/MWh, of which investment 86
+Onshore wind: 73 USD/MWh, of which investment 52
+Gas (CCGT): 95 USD/MWh, of which investment 12
+```
+
+These are model results with a 5% real discount rate and 50 USD/t CO2, not statistics. Read
+[docs/lcoe.md](https://github.com/0-k/energyalmanac/blob/master/docs/lcoe.md) before you use them.
+
 `profile` shows one country and year with one row per technology, and `sources` lists the licence,
 attribution, release and file hashes:
 
@@ -194,7 +213,8 @@ black . && isort . && flake8
 
 The code is MIT licensed, see [LICENSE](https://github.com/0-k/energyalmanac/blob/master/LICENSE). The data keeps the licence of its source: Ember's
 data is [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) and must be attributed. EIA's data is
-in the public domain, and EIA asks for attribution. IRENA's data is not included and may not be
+in the public domain, and EIA asks for attribution. The LCOE table is adapted from a report of the OECD Nuclear
+Energy Agency under CC-BY-4.0, which requires attribution and a disclaimer. IRENA's data is not included and may not be
 redistributed without permission.
 
 Please cite both the source of the data and energyalmanac. Every answer of the servers contains both

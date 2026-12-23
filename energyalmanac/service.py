@@ -14,7 +14,7 @@ from typing import Annotated, Literal, Optional, Union
 import pandas as pd
 from pydantic import Field
 
-from . import cache, comparison, query, schema
+from . import cache, comparison, costs, query, schema
 
 INSTRUCTIONS = """\
 National electricity statistics by country, technology and year: capacity (GW), generation (TWh),
@@ -32,6 +32,10 @@ emissions per kWh, capacity factors, shares and growth rates.
 - Rows with the status "derived" are calculated by energyalmanac, not reported by the source. Say so.
 - Demand, net imports and import_share only have the technology "total".
 - The latest year is provisional.
+- LCOE has its own tool. It is a model result for new plants in 2025, not a statistic or a market price.
+  Always state the 5% real discount rate and the carbon price of 50 USD/t, and that the report does not
+  give a price year. It excludes grid and system costs, taxes and subsidies. "lcos" is the cost of storage
+  without charging, so do not compare it with LCOE.
 """
 
 MAX_ROWS = 1000
@@ -77,6 +81,17 @@ Format = Annotated[
         "PNG image. A chart needs a single metric: several years give lines, one year gives bars"
     ),
 ]
+LcoeTechnology = Annotated[
+    Codes,
+    Field(
+        description="Plant type or types from the options, such as gas_ccgt or nuclear_near_term, or a "
+        "group such as gas, nuclear or renewables"
+    ),
+]
+LcoeFormat = Annotated[
+    Literal["json", "csv", "chart"],
+    Field(description="json, csv for a file in which every row has its citation, or chart for a PNG image"),
+]
 Search = Annotated[
     Optional[str], Field(description="Only list countries whose name or code contains this text")
 ]
@@ -105,6 +120,11 @@ def list_options(search: Search = None) -> dict:
         "technologies": _records(schema.technologies()[["code", "parent", "label", "note"]]),
         "countries": dict(zip(countries["country"], countries["name"])),
         "sources": sources,
+        "lcoe": {
+            "technologies": _records(costs.technologies()),
+            "countries": costs.countries(),
+            "source": _source(costs.SOURCE),
+        },
         "citation": schema.CITATION,
     }
 
@@ -185,6 +205,28 @@ def country_profile(
     return _response(data.drop(columns=["source", "release"]), [source], MAX_ROWS)
 
 
+def get_lcoe(
+    country: Country = None,
+    technology: LcoeTechnology = None,
+    limit: Limit = 200,
+    format: LcoeFormat = "json",
+) -> Union[dict, str, bytes]:
+    """Look up levelised costs of electricity (LCOE) of new power plants, for 21 countries in 2025.
+
+    Each row has the total in USD/MWh, its parts such as investment and fuel, and the assumptions. Not every
+    country has every technology.
+    """
+    if format == "chart":
+        from . import chart  # slow to import, and only needed here
+
+        data = costs.lcoe(country, technology or costs.MAIN_TECHNOLOGIES)
+        return chart.draw_lcoe(data, _citation([costs.SOURCE]))
+    data = costs.lcoe(country, technology)
+    if format == "csv":
+        return _csv(data, [costs.SOURCE], limit)
+    return _response(data.drop(columns=["source", "release"]), [costs.SOURCE], limit)
+
+
 def _is_allowed(source: str) -> bool:
     info = schema.source_info().set_index("source")["redistributable"]
     return allow_restricted or info.get(source) != "no"
@@ -226,18 +268,23 @@ def _citation(sources: list) -> list:
     """The sources of the data with their release, and this package."""
     found = [_source(name) for name in sources]
     data = "; ".join(f"{info['attribution']}, release {info['release']}" for info in found)
-    return [f"Data: {data}.", f"Compiled with {schema.CITATION}"]
+    disclaimer = [costs.DISCLAIMER] if costs.SOURCE in sources else []
+    return [f"Data: {data}.", *disclaimer, f"Compiled with {schema.CITATION}"]
 
 
 def _source(name: str) -> dict:
-    """Provenance of the latest cached release, which all answers use."""
-    info = schema.source_info().set_index("source").loc[name]
-    release = cache.releases(name)[-1]
+    """Provenance of the latest cached release, or of the LCOE report."""
+    if name == costs.SOURCE:
+        info, release, retrieved = schema.lcoe_source().iloc[0], costs.RELEASE, None
+    else:
+        info = schema.source_info().set_index("source").loc[name]
+        release = cache.releases(name)[-1]
+        retrieved = cache.read_meta(name, release).get("retrieved")
     return {
         "source": name,
         "name": info["name"],
         "release": release,
-        "retrieved": cache.read_meta(name, release).get("retrieved"),
+        "retrieved": retrieved,
         "licence": info["licence"],
         "attribution": info["attribution"],
         "note": info["note"],

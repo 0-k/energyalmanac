@@ -41,7 +41,7 @@ def test_tools_are_read_only():
             return (await client.list_tools()).tools
 
     tools = {tool.name: tool for tool in asyncio.run(run())}
-    assert set(tools) == {"list_options", "get_statistics", "compare_sources", "country_profile"}
+    assert set(tools) == {"list_options", "get_statistics", "compare_sources", "country_profile", "get_lcoe"}
     assert all(tool.annotations.read_only_hint and tool.title and tool.description for tool in tools.values())
 
 
@@ -91,6 +91,11 @@ def test_list_options(ember):
     sources = {source["source"]: source for source in result["sources"]}
     assert sources["ember"]["last_year"] >= 2024
     assert sources["eia"]["release"] is None
+
+
+def test_get_lcoe():
+    (row,) = rows("get_lcoe", country="DEU", technology="gas_ccgt")["rows"]
+    assert (row["value"], row["unit"]) == (96.21, "USD/MWh")
 
 
 def test_errors_help(both):

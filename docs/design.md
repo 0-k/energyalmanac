@@ -25,7 +25,7 @@ Metrics: installed capacity, annual generation, power-sector emissions; by count
 
 ### Non-goals
 
-- Cost and performance assumptions. `technologydata` (Open Energy Transition) covers those.
+- Cost and performance assumptions for models. `technologydata` (Open Energy Transition) covers those. The exception is a table of high-level LCOE (section 3.5, decided by Martin on 2026-12-23).
 - Plant-level data. `powerplantmatching` covers that.
 - Sub-annual data, prices, forecasts and scenarios.
 - A web app. A hosted MCP server and API are planned as M6, after the local versions.
@@ -102,6 +102,14 @@ Checked in M0 [verified]; IDs and details are in `source_notes.md`.
 ### 3.4 Sources are not independent
 
 Ember takes most non-fossil capacity from IRENA. Agreement between those two is not confirmation. Store known upstream sources per source, country, metric and technology, and show them in every comparison.
+
+### 3.5 LCOE: OECD NEA (added 2026-12-23)
+
+- Source: NEA (2026), *The Costs of Generating Electricity 2025*, CC-BY-4.0 except third-party material. Adaptations must carry a disclaimer, which is part of every citation.
+- One snapshot for 2025 with 21 countries and 23 technologies, all with a 5% real discount rate and 50 USD/t CO2. The report gives no price year, so values are not converted.
+- LCOE is a model result, not a statistic. It has its own table and function, and is not a metric of `get` or `compare`.
+- Details, checks and limits are in `lcoe.md`.
+- Not used: IRENA's cost report (renewables only, terms do not mention adaptation), EIA (US only, with tax credits), UK government (no nuclear or coal), World Bank (from 2020).
 
 ## 4. Data model
 
@@ -196,6 +204,7 @@ ea.compare(country="DEU", metric="generation", year=2024)   # -> DataFrame
 ea.profile("DEU", 2024, source="ember")                     # -> DataFrame
 ea.check(country="DEU", year=2024)                          # -> DataFrame of findings
 ea.get(country="DEU", metric="capacity_factor", year=2024)   # calculated figure -> DataFrame
+ea.lcoe("DEU", "gas")                                       # LCOE and its parts -> DataFrame
 ea.sources()                                                # -> licence, release, citation
 ea.load_irena("capacity.csv", "generation.csv")             # files that the user downloaded
 ```
@@ -272,6 +281,7 @@ Quantity(1, "MWh", "coal").to("t", substance="CO2").value           # 0.34056, p
 | `get_statistics` | `/statistics` | `get` |
 | `compare_sources` | `/compare` | `compare` |
 | `country_profile` | `/profile` | `profile` |
+| `get_lcoe` | `/lcoe` | `lcoe` |
 
 - Every response includes units, basis, release and attribution, and cites energyalmanac as well as the source.
 - JSON is the default. CSV and a simple PNG chart for slides and reports are options, with the same citations.
@@ -331,11 +341,12 @@ energyalmanac/
 │   ├── cli.py
 │   ├── service.py         # answers of both servers
 │   ├── figures.py
+│   ├── costs.py           # lcoe
 │   ├── chart.py
 │   ├── mcp_server.py
 │   ├── http_api.py
 │   ├── sources/           # ember.py, eia.py, irena.py
-│   └── data/              # technologies.csv, mapping_*.csv, upstream_*.csv, countries.csv, thresholds
+│   └── data/              # technologies.csv, mapping_*.csv, upstream_*.csv, lcoe_*.csv, countries.csv, thresholds
 ├── docs/
 ├── notebooks/
 ├── tests/fixtures/

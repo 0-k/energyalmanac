@@ -82,13 +82,55 @@ def _draw(data: pd.DataFrame, citation: list) -> bytes:
         data = _fold_smallest(data)
     varying = [name for name in ("country", "technology", "source") if data[name].nunique() > 1]
 
+    figure, axes = _canvas()
+    (_lines if lines else _bars)(axes, data, varying)
+    _texts(figure, data, citation)
+    return _png(figure)
+
+
+def draw_lcoe(data: pd.DataFrame, citation: list) -> bytes:
+    """PNG with one bar per row of a table from :func:`energyalmanac.lcoe`."""
+    if data["value"].notna().sum() < 2:
+        raise ValueError("A chart needs at least two values. Use more countries or technologies")
+    if data["measure"].nunique() > 1:
+        raise ValueError("Storage costs exclude charging, so a chart cannot mix them with LCOE")
+    # Some countries have several designs of the same technology.
+    several = data.duplicated(["country", "technology"], keep=False)
+    data = data.assign(
+        country=data["country"].map(_labels(schema.countries(), "country", "name")),
+        technology=data["label"].where(~several, data["label"] + ", " + data["design"]),
+    )
+    varying = [name for name in ("country", "technology") if data[name].nunique() > 1]
+    storage = data["measure"].iloc[0] == "lcos"
+    title = "Levelised cost of storage" if storage else "Levelised cost of electricity"
+    if data["country"].nunique() == 1:
+        title += f" in {data['country'].iloc[0]}"
+    if data["technology"].nunique() == 1:
+        title += f": {data['technology'].iloc[0]}"
+    subtitle = f"USD/MWh, {data['discount_rate'].iloc[0]:.0%} real discount rate"
+    if data["carbon"].notna().any():
+        subtitle += f", {data['carbon_price'].iloc[0]:.0f} USD/t CO₂"
+    subtitle += ", without charging costs" if storage else ", without grid costs"
+    subtitle += ", price year not stated"
+    with _DRAWING:
+        figure, axes = _canvas()
+        _bars(axes, data, varying)
+        # The licence of the report needs two more lines at the bottom.
+        left, bottom, width, height = axes.get_position().bounds
+        axes.set_position((left, bottom + 0.05, width, height - 0.05))
+        _write(figure, title + ", 2025", subtitle, citation)
+        return _png(figure)
+
+
+def _canvas() -> tuple:
     figure = Figure(figsize=(9.6, 5.4), dpi=200, facecolor="white")
     axes = figure.add_axes((0.08, 0.17, 0.87, 0.65))
     axes.spines[:].set_visible(False)
     axes.tick_params(colors=_SECONDARY, length=0, labelsize=10)
-    (_lines if lines else _bars)(axes, data, varying)
-    _texts(figure, data, citation)
+    return figure, axes
 
+
+def _png(figure) -> bytes:
     image = io.BytesIO()
     figure.savefig(image, format="png")
     return image.getvalue()
@@ -212,12 +254,13 @@ def _bars(axes, data: pd.DataFrame, varying: list) -> None:
     table = table.loc[table.max(axis=1).sort_values(na_position="first").index]
 
     height = 0.7 / len(names)
+    fontsize = 9 if len(table) * len(names) <= MAX_CATEGORIES else 7
     for number, (color, name) in enumerate(zip(_COLORS, names)):
         positions = [row + 0.35 - height * (number + 0.5) for row in range(len(table))]
         axes.barh(positions, table[name].fillna(0), height=height * 0.88, color=color, label=name)
         for position, value in zip(positions, table[name]):
             text = "no data" if pd.isna(value) else _number(value)
-            _annotate(axes, text, (0 if pd.isna(value) else max(value, 0), position))
+            _annotate(axes, text, (0 if pd.isna(value) else max(value, 0), position), fontsize)
     axes.set_yticks(range(len(table)), table.index)
     axes.tick_params(axis="y", labelcolor=_INK)
     axes.axvline(0, color=_AXIS, linewidth=0.8)
@@ -229,14 +272,14 @@ def _bars(axes, data: pd.DataFrame, varying: list) -> None:
         _legend(axes, len(names))
 
 
-def _annotate(axes, text: str, point: tuple) -> None:
+def _annotate(axes, text: str, point: tuple, fontsize: int) -> None:
     axes.annotate(
         text,
         point,
         (6, 0),
         textcoords="offset points",
         va="center",
-        fontsize=9,
+        fontsize=fontsize,
         color=_INK,
         annotation_clip=False,
     )
@@ -265,7 +308,6 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
         title += f": {data['technology'].iloc[0].lower()}"
     first, last = data["year"].min(), data["year"].max()
     title += f", {first}" if first == last else f", {first}–{last}"
-    figure.text(0.03, 0.93, title, fontsize=16, fontweight="bold", color=_INK)
     bases = {source: _basis(rows["basis"].unique()) for source, rows in data.groupby("source", sort=False)}
     if len(set(bases.values())) == 1:
         basis = next(iter(bases.values()))
@@ -274,7 +316,11 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
     if (data["status"] == "derived").all():
         # The label has the formula. Upper case only at its start.
         basis = f"{data['source_label'].iloc[0].lower()}; {basis}"
-    subtitle = f"{data['unit'].iloc[0]} ({basis})".strip()
+    _write(figure, title, f"{data['unit'].iloc[0]} ({basis})".strip(), citation)
+
+
+def _write(figure, title: str, subtitle: str, citation: list) -> None:
+    figure.text(0.03, 0.93, title, fontsize=16, fontweight="bold", color=_INK)
     figure.text(0.03, 0.88, subtitle, fontsize=11 if len(subtitle) < 110 else 9, color=_SECONDARY)
     figure.text(
         0.03,
