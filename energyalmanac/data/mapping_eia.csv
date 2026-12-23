@@ -1,0 +1,18 @@
+product,source_label,code,note
+2,Electricity,,"Excluded. Includes pumped storage, so total is derived from its parts"
+27,Nuclear electricity,nuclear,
+28,Fossil fuels electricity,fossil,
+29,Renewable electricity,renewables,Includes all biomass and waste
+30,Coal fossil fuel,coal_total,Generation only
+31,Natural gas fossil fuel,gas,Generation only
+32,Petroleum fossil fuel,oil,Generation only
+2890,Other gases fossil fuel,other,Generation only
+33,Hydroelectricity,hydro,Excludes pumped storage
+34,Non-hydro renewable electricity,,Excluded. Other grouping
+35,Geothermal electricity,geothermal,
+36,"Solar, tide, wave, fuel cell electricity",,Excluded. Other grouping
+37,Wind electricity,wind,
+38,Biomass and waste electricity,bioenergy,"Includes waste, which Ember counts as other fossil"
+82,Hydroelectric pumped storage electricity,pumped_storage,Generation is net of pumping and therefore negative
+116,Solar electricity,solar,
+117,Tide and wave electricity,marine,

@@ -177,7 +177,7 @@ Generation is activity `12`, unit `BKWH` (billion kWh = TWh). Capacity is activi
 
 - 1980-2025, with about 215 areas reporting in recent years.
 - Area codes are mostly ISO 3. Exceptions to map or exclude: `XKS` (Kosovo, our `XKX`), `WORL`, `NLDA`, `YUG`, `SUN`, `DDR`, `DEUW`, `SCG`, `CSK`, `USIQ`, `HITZ`.
-- Missing values are the strings `NA`, `--` and `ie`. No official definition was found in the documentation page checked. Load all three as null and keep the original code.
+- Missing values are the strings `NA`, `--` and `ie`. No official definition was found in the documentation page checked. Load all three as null.
 
 ## First look at Ember against EIA, 2024
 

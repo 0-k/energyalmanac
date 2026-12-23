@@ -118,7 +118,7 @@ One long table, one value per row, stored as Parquet.
 | `release` | str | Source release or retrieval date |
 | `source_label` | str | Original technology label, unchanged |
 | `basis` | str | See below |
-| `status` | str | `reported`, `estimated`, `preliminary`, `unknown` |
+| `status` | str | `reported`, `estimated`, `preliminary`, `derived`, `unknown` |
 
 Unique key: `country, year, metric, technology, source, release, basis`.
 
@@ -131,6 +131,8 @@ Unique key: `country, year, metric, technology, source, release, basis`.
 For Ember: non-fossil capacity is `net`, except solar, which is `mixed` (AC and DC). Fossil capacity and capacity aggregates are `mixed` (gross from Global Energy Monitor, net from IRENA). Generation is `mixed`: Ember aims for gross, but its US figures match EIA's net generation.
 
 Dataset-level facts go in a second table, `sources`: name, licence, attribution text, URL, retrieval time, file hash, methodology link, upstream sources.
+
+If a source reports all parts of an aggregate but not the aggregate itself, we add the sum with status `derived`. EIA's own total is not loaded, because it includes pumped storage.
 
 World and regional aggregates are dropped in v0.x. Map country names with an explicit table and raise an error on an unmapped name. Never drop it silently.
 
@@ -201,7 +203,7 @@ ea.sources()                                                # -> licence, releas
 
 `compare` returns one row per technology and source pair, with both values, absolute and relative difference, both bases, a `comparable` flag, shared upstream sources, and `reasons`.
 
-`reasons` is a list of fixed codes, such as `solar_ac_dc`, `gross_net`, `emissions_scope`, `pumped_storage`, `size_threshold`, `category_scope`, `shared_upstream`, `unexplained`. Assign a code only when metadata supports it, and word it as a possible cause. `unexplained` is a valid and useful result.
+`reasons` is a list of fixed codes, such as `solar_ac_dc`, `gross_net`, `emissions_scope`, `pumped_storage`, `size_threshold`, `category_scope`, `shared_upstream`, `unexplained`. Assign a code only when metadata supports it, and word it as a possible cause. `unexplained` is a valid and useful result. A cause must fit the direction and size of the difference. The rules and first results are in `compare.md`.
 
 ## 7. Plausibility checks
 
@@ -302,14 +304,14 @@ energyalmanac/
 ├── energyalmanac/
 │   ├── __init__.py        # public API
 │   ├── query.py           # get, profile
-│   ├── compare.py
+│   ├── comparison.py      # compare
 │   ├── checks.py
 │   ├── schema.py          # columns, allowed values, validation
 │   ├── cache.py
 │   ├── cli.py
 │   ├── mcp_server.py
 │   ├── sources/           # ember.py, eia.py, irena.py
-│   └── data/              # technologies.csv, mapping_*.csv, countries.csv, thresholds
+│   └── data/              # technologies.csv, mapping_*.csv, upstream_*.csv, countries.csv, thresholds
 ├── docs/source_notes.md
 ├── tests/fixtures/
 └── pyproject.toml

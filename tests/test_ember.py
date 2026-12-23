@@ -27,7 +27,7 @@ def replace(path, old, new):
 
 
 def test_regions_are_dropped(data):
-    assert set(data["country"]) == {"DEU", "KEN", "LKA"}
+    assert set(data["country"]) == {"DEU", "KEN", "LKA", "USA", "ZAF"}
 
 
 def test_null_and_zero_stay_distinct(data):

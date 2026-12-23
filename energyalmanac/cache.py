@@ -20,9 +20,9 @@ import platformdirs
 import requests
 
 from ._version import __version__
-from .sources import ember
+from .sources import eia, ember
 
-_SOURCES = {ember.SOURCE: ember}
+_SOURCES = {module.SOURCE: module for module in (ember, eia)}
 _TIMEOUT_SECONDS = 120
 
 

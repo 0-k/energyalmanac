@@ -22,6 +22,7 @@ BHS,Bahamas
 BIH,Bosnia Herzegovina
 BLR,Belarus
 BLZ,Belize
+BMU,Bermuda
 BOL,Bolivia
 BRA,Brazil
 BRB,Barbados
@@ -55,6 +56,7 @@ DZA,Algeria
 ECU,Ecuador
 EGY,Egypt
 ERI,Eritrea
+ESH,Western Sahara
 ESP,Spain
 EST,Estonia
 ETH,Ethiopia
@@ -63,10 +65,12 @@ FJI,Fiji
 FLK,Falkland Islands (Malvinas)
 FRA,France
 FRO,Faroe Islands
+FSM,Micronesia
 GAB,Gabon
 GBR,United Kingdom
 GEO,Georgia
 GHA,Ghana
+GIB,Gibraltar
 GIN,Guinea
 GLP,Guadeloupe
 GMB,Gambia
@@ -125,6 +129,7 @@ MLT,Malta
 MMR,Myanmar
 MNE,Montenegro
 MNG,Mongolia
+MNP,Northern Mariana Islands
 MOZ,Mozambique
 MRT,Mauritania
 MSR,Montserrat
@@ -137,6 +142,7 @@ NCL,New Caledonia
 NER,Niger
 NGA,Nigeria
 NIC,Nicaragua
+NIU,Niue
 NLD,Netherlands
 NOR,Norway
 NPL,Nepal
@@ -164,6 +170,7 @@ SAU,Saudi Arabia
 SDN,Sudan
 SEN,Senegal
 SGP,Singapore
+SHN,Saint Helena
 SLB,Solomon Islands
 SLE,Sierra Leone
 SLV,El Salvador
@@ -185,10 +192,12 @@ TGO,Togo
 THA,Thailand
 TJK,Tajikistan
 TKM,Turkmenistan
+TLS,Timor-Leste
 TON,Tonga
 TTO,Trinidad and Tobago
 TUN,Tunisia
 TUR,Türkiye
+TUV,Tuvalu
 TWN,Taiwan (China)
 TZA,Tanzania (the United Republic of)
 UGA,Uganda

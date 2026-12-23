@@ -1,4 +1,5 @@
 import shutil
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,11 +11,17 @@ from energyalmanac import cache
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+def zip_eia(directory):
+    with zipfile.ZipFile(directory / "INTL.zip", "w") as archive:
+        archive.write(directory / "INTL.txt", "INTL.txt")
+
+
 @pytest.fixture
 def raw_dir(tmp_path):
-    """A writable copy of the excerpts of the Ember files."""
+    """A writable copy of the excerpts, with the EIA excerpt zipped like the original."""
     directory = tmp_path / "raw"
     shutil.copytree(FIXTURES, directory)
+    zip_eia(directory)
     return directory
 
 
@@ -34,3 +41,9 @@ def offline(tmp_path, raw_dir, monkeypatch):
 def ember(offline):
     """A cache that holds the Ember excerpts."""
     ea.update("ember")
+
+
+@pytest.fixture
+def both(ember):
+    """A cache that holds the Ember and EIA excerpts."""
+    ea.update("eia")

@@ -12,9 +12,10 @@ Example::
 from ._version import __version__
 from .cache import CacheEmptyError, update
 from .checks import check
+from .comparison import compare
 from .query import get, profile, sources
 from .schema import SchemaError
-from .sources.ember import SourceFormatError
+from .sources import SourceFormatError
 
 __all__ = [
     "CacheEmptyError",
@@ -22,6 +23,7 @@ __all__ = [
     "SourceFormatError",
     "__version__",
     "check",
+    "compare",
     "get",
     "profile",
     "sources",

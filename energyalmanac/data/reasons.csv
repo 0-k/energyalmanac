@@ -1,0 +1,11 @@
+code,kind,explanation
+category_scope,cause,"The sources may draw the category differently: one counts waste as bioenergy, the other as other fossil"
+emissions_scope,cause,"One source reports combustion CO2, the other lifecycle CO2e"
+gross_net,cause,The higher value may be gross and the lower one net of the plants' own use
+pumped_storage,cause,One value may include pumped storage that the other source reports separately
+size_threshold,cause,"The lower value may miss small plants, because its upstream source only covers plants above 50 MW"
+solar_ac_dc,cause,One value may be the module capacity (DC) and the other the grid connection (AC)
+missing_value,info,Only one source reports a value
+same_value,info,"The values are almost identical, which suggests a common origin, but none is documented"
+shared_upstream,info,"One source takes this value from the other or both use the same upstream source, so agreement is not independent confirmation"
+unexplained,info,No known cause fits the size and direction of the difference

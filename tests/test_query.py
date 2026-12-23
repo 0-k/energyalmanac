@@ -1,4 +1,3 @@
-import pandas as pd
 import pytest
 from raw_check import assert_profile_matches_raw
 
@@ -19,7 +18,6 @@ def test_get_accepts_scalars_and_iterables():
 
 def test_get_without_filters_returns_everything():
     schema.validate(ea.get())
-    pd.testing.assert_frame_equal(ea.get(), ea.get(source=None))
 
 
 def test_result_can_be_changed_without_affecting_the_cache():
@@ -61,8 +59,15 @@ def test_profile_needs_one_country_and_year():
         ea.profile("DEU", [2023, 2024])
 
 
+def test_get_combines_sources(both):
+    data = ea.get(source=None)
+    assert set(data["source"]) == {"ember", "eia"}
+    assert len(data.attrs["attribution"]) == 2
+    schema.validate(data)
+
+
 def test_sources():
-    row = ea.sources().iloc[0]
+    row = ea.sources().set_index("source").loc["ember"]
     assert row["licence"] == "CC-BY-4.0"
     assert row["release"] == "2026-12-01"
     assert len(row["sha256"]) == 2
