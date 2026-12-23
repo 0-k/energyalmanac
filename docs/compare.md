@@ -16,6 +16,7 @@
 | Code | Assigned when |
 |---|---|
 | `category_scope` | The source that counts waste in this category is higher, by at most half of the higher value. The difference must fit into the category where the other source counts waste, and that category must differ the other way. |
+| `different_vintage` | One source takes the value from the other, the difference is in the last 3 years of data, and the 5 years before agree. One of the values is then probably older or estimated. |
 | `emissions_scope` | One source reports combustion CO2 and the other lifecycle CO2e. |
 | `gross_net` | Generation: the net value is lower, by up to 10% for thermal plants and 3% for others. Capacity: the higher fossil value comes from Global Energy Monitor, which is gross, by up to 10%. |
 | `pumped_storage` | The value lies between the other source's hydro without and with its pumped storage. |
@@ -54,10 +55,15 @@ origin, and other common origins stay hidden.
 | 10 countries, capacity | 65 | 36 | 22 | 61% |
 | 10 countries, generation | 85 | 54 | 33 | 61% |
 | Other countries, capacity | 1,226 | 181 | 72 | 40% |
-| Other countries, generation | 1,615 | 478 | 98 | 21% |
+| Other countries, generation | 1,615 | 478 | 309 | 65% |
 
 The limits were set with the 10 countries in view, so the other countries are the more honest test.
 
-**The largest known gap is timing.** Where Ember takes generation from EIA, under 1% differed in 2015
-to 2018, but 24% do in 2024 and 48% in 2025. Ember's methodology says that it estimates recent years
-from monthly data. No reason code covers this yet.
+**Timing matters most for recent generation.** Where Ember takes generation from EIA, under 1% of the
+values differed in 2015 to 2018, but 24% do in 2024 and 48% in 2025. Ember's methodology says that it
+estimates recent years from monthly data. `different_vintage` marks these cases. Without it, the share
+for generation in other countries would be 21%.
+
+**What stays unexplained.** The largest groups in 2024 are fossil capacity (71 cases) and solar generation
+(64 cases). Ember's solar value is usually the higher one, and in 37 of the 64 cases its methodology
+names EIA as the source. EIA's file does not explain why.

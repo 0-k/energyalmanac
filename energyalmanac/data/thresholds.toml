@@ -47,3 +47,8 @@ gross_net_other = 0.03
 size_threshold = 0.20
 solar_ac_dc = 0.30
 category_scope = 0.50
+
+# If a source takes values from the other one, differences in the most recent years may only be due to
+# older or estimated values. The years before must agree.
+vintage_years = 3
+vintage_agreement_years = 5

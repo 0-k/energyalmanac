@@ -27,14 +27,14 @@ def reasons(metric, ember, eia, technology, country="DEU", year=2020):
     pair = [
         table(source, metric, values, country, year) for source, values in (("ember", ember), ("eia", eia))
     ]
-    return module._compare_pair(*pair, technology)["reasons"].item()
+    return module._compare_pair(*pair, technology, module._Context(*pair))["reasons"].item()
 
 
 def test_differences():
     pair = table("ember", "generation", {"gas": 50, "wind": 0}), table(
         "eia", "generation", {"gas": 60, "wind": 1}
     )
-    result = module._compare_pair(*pair, None).set_index("technology")
+    result = module._compare_pair(*pair, None, module._Context(*pair)).set_index("technology")
     assert result.loc["gas", "difference"] == 10
     assert result.loc["gas", "relative_difference"] == pytest.approx(0.2)
     assert np.isnan(result.loc["wind", "relative_difference"])  # there is no share of zero
@@ -118,6 +118,26 @@ def test_shared_upstream_depends_on_the_year():
     # Ember takes Colombian generation from EIA until 2022.
     assert reasons("generation", {"gas": 10}, {"gas": 10}, "gas", "COL", 2022) == ["shared_upstream"]
     assert reasons("generation", {"gas": 10}, {"gas": 10}, "gas", "COL", 2023) == ["same_value"]
+
+
+def vintage(country="DZA", year=2024, before=10.0, technology="wind"):
+    """Ember takes Algeria's generation from EIA. The values agree until 2022, unless `before` differs."""
+    ember, eia = [], []
+    for y in range(2015, 2026):
+        ember.append(table("ember", "generation", {technology: 10 if y < 2023 else 15}, country, y))
+        eia.append(table("eia", "generation", {technology: before if y == 2020 else 10}, country, y))
+    history = [pd.concat(tables, ignore_index=True) for tables in (ember, eia)]
+    pair = [values[values["year"] == year] for values in history]
+    return module._compare_pair(*pair, technology, module._Context(*history))["reasons"].item()
+
+
+def test_different_vintage():
+    assert vintage() == ["different_vintage", "shared_upstream"]
+    assert vintage(year=2023) == ["different_vintage", "shared_upstream"]
+    assert vintage(year=2022) == ["shared_upstream"]  # still agrees
+    assert vintage(before=12.0) == ["unexplained", "shared_upstream"]  # also differed before
+    assert vintage(before=12.0, year=2020) == ["unexplained", "shared_upstream"]  # not recent
+    assert vintage(country="DEU") == ["unexplained"]  # Germany's values come from Eurostat
 
 
 def test_only_the_most_detailed_shared_level_is_compared(both):
