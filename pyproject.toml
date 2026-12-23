@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "energyalmanac"
+dynamic = ["version"]
+authors = [{ name = "Martin Klein" }]
+description = "National electricity statistics from several public sources in one tidy schema, with definitions and provenance."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+  # Pinned to a commit until energyunits is on PyPI, which rejects direct Git dependencies.
+  "energyunits @ git+https://github.com/0-k/energyunits@950313721b151175efe1cd91a21413370a086d86",
+  "pandas>=2.2",
+  "platformdirs>=4.0",
+  "pyarrow>=15.0",
+  "requests>=2.31",
+]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.0"]
+dev = [
+  "energyalmanac[test]",
+  "black>=24.3",
+  "isort>=5.12",
+  "flake8>=6.0",
+]
+
+[project.urls]
+"Source Code" = "https://github.com/0-k/energyalmanac"
+
+[tool.setuptools.dynamic]
+version = { attr = "energyalmanac._version.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["energyalmanac*"]
+
+[tool.setuptools.package-data]
+energyalmanac = ["data/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -m 'not live'"
+markers = ["live: downloads from the real sources (run with: pytest -m live)"]
+
+[tool.black]
+line-length = 110
+target-version = ["py311"]
+
+[tool.isort]
+profile = "black"
+line_length = 110
