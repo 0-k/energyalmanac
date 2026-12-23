@@ -10,7 +10,7 @@ You can use it from Python, through an [MCP server for AI assistants](#use-with-
 
 **Status:** early development. The sources are [Ember](https://ember-energy.org/) and the
 [U.S. Energy Information Administration](https://www.eia.gov/international/) (EIA). Files that you export
-from [IRENASTAT](docs/irena.md) can be added. Plans are in the [design document](docs/design.md).
+from [IRENASTAT](https://github.com/0-k/energyalmanac/blob/master/docs/irena.md) can be added. Plans are in the [design document](https://github.com/0-k/energyalmanac/blob/master/docs/design.md).
 
 ## Installation
 
@@ -55,7 +55,7 @@ except ValueError as error:
 
 Figures such as emissions per kWh, capacity factors, shares and growth rates are requested like a metric. They
 have the status `derived`, and their label holds the formula. All are listed in
-[docs/figures.md](docs/figures.md):
+[docs/figures.md](https://github.com/0-k/energyalmanac/blob/master/docs/figures.md):
 
 ```python
 import energyalmanac as ea
@@ -98,7 +98,7 @@ bioenergy: 8.9 and 9.9 GW, category_scope
 other_renewables: 1.1 and 0.0 GW, unexplained
 ```
 
-The reason codes and their limits are described in [docs/compare.md](docs/compare.md).
+The reason codes and their limits are described in [docs/compare.md](https://github.com/0-k/energyalmanac/blob/master/docs/compare.md).
 
 `check` lists implausible values. It only flags them, and a finding is a reason to look closer, not
 proof of an error:
@@ -115,7 +115,7 @@ for message in ea.check(country="KEN", year=2024)["message"]:
 - Capacity factor 0.56 is above the typical 0.5: 2.17 TWh from 0.44 GW
 ```
 
-The rules and thresholds are described in [docs/checks.md](docs/checks.md).
+The rules and thresholds are described in [docs/checks.md](https://github.com/0-k/energyalmanac/blob/master/docs/checks.md).
 
 ## Use with an AI assistant
 
@@ -140,7 +140,7 @@ Then add the server to your assistant. Many clients use this format:
 Answers are JSON by default. You can also ask for a CSV file or a chart, such as "make a chart of electricity
 generation in Germany since 2015":
 
-![Line chart of electricity generation in Germany by technology](docs/example_chart.png)
+![Line chart of electricity generation in Germany by technology](https://raw.githubusercontent.com/0-k/energyalmanac/master/docs/example_chart.png)
 
 If the client does not find the command, use its full path. The server is read-only and never downloads
 anything, unless you start it with `--update-days 30` to refresh data that is older than 30 days.
@@ -156,11 +156,11 @@ energyalmanac api
 curl "http://127.0.0.1:8000/statistics?country=ESP&metric=capacity&technology=solar&year=2024"
 ```
 
-All paths, and how to run either server remotely, are in [docs/servers.md](docs/servers.md).
+All paths, and how to run either server remotely, are in [docs/servers.md](https://github.com/0-k/energyalmanac/blob/master/docs/servers.md).
 
 ## Reading the numbers
 
-- **Technologies form a tree** ([technologies.csv](energyalmanac/data/technologies.csv)). Tables
+- **Technologies form a tree** ([technologies.csv](https://github.com/0-k/energyalmanac/blob/master/energyalmanac/data/technologies.csv)). Tables
   contain aggregates and their parts, so do not sum over all rows.
 - **`basis` holds the definition**, such as `net` or `gross` capacity. `mixed` means that it varies
   by country or fuel.
@@ -174,7 +174,7 @@ All paths, and how to run either server remotely, are in [docs/servers.md](docs/
 - **A reported zero can be wrong.** For some countries Ember reports zero capacity although there is
   generation.
 
-More details are in the [source notes](docs/source_notes.md).
+More details are in the [source notes](https://github.com/0-k/energyalmanac/blob/master/docs/source_notes.md).
 
 ## Cache
 
@@ -192,10 +192,10 @@ black . && isort . && flake8
 
 ## License
 
-The code is MIT licensed, see [LICENSE](LICENSE). The data keeps the licence of its source: Ember's
+The code is MIT licensed, see [LICENSE](https://github.com/0-k/energyalmanac/blob/master/LICENSE). The data keeps the licence of its source: Ember's
 data is [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) and must be attributed. EIA's data is
 in the public domain, and EIA asks for attribution. IRENA's data is not included and may not be
 redistributed without permission.
 
 Please cite both the source of the data and energyalmanac. Every answer of the servers contains both
-citations, and [CITATION.cff](CITATION.cff) describes the software.
+citations, and [CITATION.cff](https://github.com/0-k/energyalmanac/blob/master/CITATION.cff) describes the software.

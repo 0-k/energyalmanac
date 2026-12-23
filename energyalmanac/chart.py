@@ -6,6 +6,7 @@ image, so that they stay with it when it is copied.
 
 import io
 import textwrap
+import threading
 
 import pandas as pd
 from matplotlib.figure import Figure
@@ -17,6 +18,9 @@ from .figures import MAIN_TECHNOLOGIES
 MAX_LINES = 8
 MAX_CATEGORIES = 20
 MAX_BARS_PER_CATEGORY = 3
+
+#: A server draws one chart at a time. Many at once would not be faster, but need much more memory.
+_DRAWING = threading.Lock()
 
 _TITLES = {
     "capacity": "Installed capacity",
@@ -57,6 +61,11 @@ def draw(data: pd.DataFrame, citation: list) -> bytes:
 
     ``citation`` is a list of lines for the bottom of the image.
     """
+    with _DRAWING:
+        return _draw(data, citation)
+
+
+def _draw(data: pd.DataFrame, citation: list) -> bytes:
     metrics = data["metric"].unique()
     if len(metrics) != 1:
         raise ValueError(f"A chart needs data for exactly one metric, but got {list(metrics) or 'no rows'}")

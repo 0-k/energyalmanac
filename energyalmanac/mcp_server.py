@@ -49,7 +49,12 @@ def run() -> None:
     server.run("stdio")
 
 
+def http_app(host: str):
+    """ASGI application with the server at ``/mcp``."""
+    # Without sessions, the server can be restarted or run in several copies.
+    return server.streamable_http_app(host=host, stateless_http=True, json_response=True)
+
+
 def run_http(host: str, port: int) -> None:
     """Serve any number of clients at ``/mcp``, only with sources that may be redistributed."""
-    # Without sessions, the server can be restarted or run in several copies.
     server.run("streamable-http", host=host, port=port, stateless_http=True, json_response=True)

@@ -8,7 +8,7 @@ from typing import Annotated, Optional
 
 import uvicorn
 from fastapi import FastAPI, Query
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from . import cache, service
 from ._version import __version__
@@ -37,6 +37,11 @@ def _respond(answer) -> Response:
         headers = {"Content-Disposition": 'attachment; filename="energyalmanac.csv"'}
         return Response(answer, media_type="text/csv", headers=headers)
     return JSONResponse(answer)
+
+
+@app.get("/", include_in_schema=False)
+def home() -> Response:
+    return RedirectResponse("/docs")
 
 
 @app.get("/options", description=service.list_options.__doc__)
@@ -79,6 +84,17 @@ def profile(country: str, year: int, source: str = "ember", format: service.Tabl
     return _respond(service.country_profile(country, year, source, format))
 
 
-def run(host: str, port: int) -> None:
+def add_mcp(host: str) -> None:
+    """Also serve the MCP server at ``/mcp``, so that one address is enough for both."""
+    from . import mcp_server
+
+    mcp_app = mcp_server.http_app(host)
+    app.mount("/", mcp_app)
+    app.router.lifespan_context = lambda _: mcp_app.router.lifespan_context(mcp_app)
+
+
+def run(host: str, port: int, with_mcp: bool = False) -> None:
     """Serve until interrupted."""
+    if with_mcp:
+        add_mcp(host)
     uvicorn.run(app, host=host, port=port)

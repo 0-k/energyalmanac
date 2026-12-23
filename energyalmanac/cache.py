@@ -208,7 +208,7 @@ def read_meta(source: str, release: str) -> dict:
 
 
 def read(source: str, release: Optional[str] = None) -> pd.DataFrame:
-    """Statistics of a cached release, by default the latest."""
+    """Statistics of a cached release, by default the latest. The table is shared, so never change it."""
     available = releases(source)
     if not available:
         how = (
@@ -224,7 +224,7 @@ def read(source: str, release: Optional[str] = None) -> pd.DataFrame:
     if meta["energyalmanac_version"] != __version__:
         # The mapping may have changed since the release was cached.
         _build(_SOURCES[source], directory, meta)
-    return _read_parquet(directory / "data.parquet", (directory / "data.parquet").stat().st_mtime_ns).copy()
+    return _read_parquet(directory / "data.parquet", (directory / "data.parquet").stat().st_mtime_ns)
 
 
 @lru_cache(maxsize=4)
