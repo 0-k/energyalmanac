@@ -61,9 +61,9 @@ Metrics: installed capacity, annual generation, power-sector emissions; by count
 - Methodology: `https://files.ember-energy.org/public-downloads/ember_electricity_data_methodology.pdf`
 - The format changed in July 2026: metrics are now **columns, not rows**. Older code and blog posts show the old layout.
 - Described columns: area, year, "Electricity source", "Is aggregated source", Generation (TWh), Emissions (MtCO2e), Emissions intensity (gCO2e/kWh), Capacity (GW), shares, year-on-year changes, "EU member", "OECD member". Exact spelling is in `source_notes.md` [verified]. There is also an ISO 3 code column. **The European file has no capacity column.**
-- "Electricity source" also contains demand and net imports. Filter them out.
+- "Electricity source" also contains demand and net imports. They are separate metrics with the technology `total`, never technologies (added 2026-12-23 for the import share).
 - Updated twice a month, so record the retrieval date and a file hash.
-- The file host's robots.txt disallows crawlers. Fetch only the documented files, only on user request, and cache them.
+- The file host's robots.txt disallows crawlers. Fetch only the documented files, only on user request or at the interval that the user chose, and cache them.
 - Ember also has an API with a free key. One third-party listing shows installed capacity there at monthly resolution only. Use the CSV.
 
 Definitions that matter [verified from the methodology]:
@@ -111,10 +111,10 @@ One long table, one value per row, stored as Parquet.
 |---|---|---|
 | `country` | str | ISO 3166-1 alpha-3. Kosovo: `XKX` |
 | `year` | int | |
-| `metric` | str | `capacity`, `generation`, `emissions` |
+| `metric` | str | `capacity`, `generation`, `emissions`, `demand`, `net_imports`, or a calculated figure |
 | `technology` | str | Code from section 5 |
 | `value` | float | Nullable |
-| `unit` | str | `GW`, `TWh`, `Mt`, fixed per metric |
+| `unit` | str | `GW`, `TWh`, `Mt`, or the unit of the figure, fixed per metric |
 | `source` | str | `ember`, `eia`, `irena` |
 | `release` | str | Source release or retrieval date |
 | `source_label` | str | Original technology label, unchanged |
@@ -128,6 +128,7 @@ Unique key: `country, year, metric, technology, source, release, basis`.
 - capacity: `ac`, `dc`, `mixed`, `net`, `gross`, `unknown`
 - generation: `gross`, `net`, `mixed`, `unknown`
 - emissions: `combustion_co2`, `lifecycle_co2e`, `unknown`
+- demand: as generation. Net imports: `unknown`
 
 For Ember: non-fossil capacity is `net`, except solar, which is `mixed` (AC and DC). Fossil capacity and capacity aggregates are `mixed` (gross from Global Energy Monitor, net from IRENA). Generation is `mixed`: Ember aims for gross, but its US figures match EIA's net generation.
 
@@ -194,14 +195,16 @@ ea.get(country="DEU", metric="capacity", technology="solar",
 ea.compare(country="DEU", metric="generation", year=2024)   # -> DataFrame
 ea.profile("DEU", 2024, source="ember")                     # -> DataFrame
 ea.check(country="DEU", year=2024)                          # -> DataFrame of findings
+ea.get(country="DEU", metric="capacity_factor", year=2024)   # calculated figure -> DataFrame
 ea.sources()                                                # -> licence, release, citation
 ea.load_irena("capacity.csv", "generation.csv")             # files that the user downloaded
 ```
 
 - Functions return plain DataFrames. Attribution also goes in `df.attrs`, but nothing may depend on it, because pandas can drop `attrs`.
 - `get` accepts a scalar or an iterable for each filter. Unknown values raise an error with suggestions. Valid values without data return an empty DataFrame and a warning.
+- **Calculated figures** (agreed 2026-12-23) are metrics that `get` only returns on request. They use one source, have the status `derived` and the formula as label. Formulas, limits and checks are in `figures.md`. Nothing is offered that needs further data or assumed efficiencies.
 - `get(..., unit="MW")` converts the values with energyunits. The result still has plain floats and a `unit` column.
-- `update` is explicit. No function downloads in the background. If the cache is empty, say which command to run.
+- `update` is explicit. No function downloads by itself. `update(..., max_age_days=30)` skips a recent source, and a server only updates with `--update-days`. If the cache is empty, say which command to run.
 - Cache in the platform user cache directory. Keep older releases so results can be reproduced.
 
 `compare` returns one row per technology and source pair, with both values, absolute and relative difference, both bases, a `comparable` flag, shared upstream sources, and `reasons`.
@@ -327,6 +330,7 @@ energyalmanac/
 │   ├── cache.py
 │   ├── cli.py
 │   ├── service.py         # answers of both servers
+│   ├── figures.py
 │   ├── chart.py
 │   ├── mcp_server.py
 │   ├── http_api.py
@@ -358,7 +362,7 @@ energyalmanac/
 6. **Hosting: where?** Recommendation: a container platform that scales to zero, such as Google Cloud Run in an EU region. Start with a small limit on instances and only make the address public once it has run for a while.
 7. **Hosting: cost?** Recommendation: set a budget alert and a hard limit on instances. Cloud Run's free tier was 180,000 vCPU-seconds and 2 million requests per month for request-based billing when checked, which should cover early use. Check the current terms first.
 8. **Hosting: who operates it?** Someone has to update data, watch errors and pay. Recommendation: Martin, with a personal account and no uptime promise, until there are regular users.
-9. **Automatic updates.** Today only an explicit `update` downloads. Recommendation: keep that rule in the package, and run `energyalmanac update` on a schedule on the hosted server. Ember's robots.txt disallows crawlers, so ask Ember first.
+9. **Automatic updates.** Decided 2026-12-23: optional and off by default (`--update-days`). Still open for a hosted server: Ember's robots.txt disallows crawlers, so ask Ember before updating on a schedule.
 
 ## 13. Main risks
 

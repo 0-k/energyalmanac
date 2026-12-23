@@ -17,8 +17,9 @@ from pydantic import Field
 from . import cache, comparison, query, schema
 
 INSTRUCTIONS = """\
-National electricity statistics by country, technology and year: capacity (GW), generation (TWh) and
-power-sector emissions (Mt).
+National electricity statistics by country, technology and year: capacity (GW), generation (TWh),
+power-sector emissions (Mt), demand and net imports (TWh), and figures calculated from them, such as
+emissions per kWh, capacity factors, shares and growth rates.
 
 - Always give the unit, and cite both the source of the data and energyalmanac, as in "citation".
 - "basis" is the definition of a value, for example net or gross. "mixed" means that it varies, and
@@ -27,7 +28,10 @@ power-sector emissions (Mt).
 - Technologies form a tree with aggregates and their parts, so never add up all rows.
 - The "reasons" of a comparison are possible causes, not proven ones. If two sources share an upstream
   source, their agreement is not independent confirmation.
-- Ember's emissions are lifecycle CO2e, not combustion CO2.
+- Ember's emissions are lifecycle CO2e, not combustion CO2. This also applies to emissions per kWh.
+- Rows with the status "derived" are calculated by energyalmanac, not reported by the source. Say so.
+- Demand, net imports and import_share only have the technology "total".
+- The latest year is provisional.
 """
 
 MAX_ROWS = 1000
@@ -37,7 +41,13 @@ allow_restricted = False
 # The types also describe the parameters to assistants and in the documentation of the HTTP API.
 Codes = Union[str, list[str], None]
 Country = Annotated[Codes, Field(description="ISO 3166-1 alpha-3 code or codes, such as DEU")]
-Metric = Annotated[Codes, Field(description="capacity, generation and/or emissions")]
+Metric = Annotated[
+    Codes,
+    Field(
+        description="capacity, generation, emissions, demand, net_imports, or a calculated figure such as "
+        "emission_intensity, capacity_factor or generation_share. All are in the options"
+    ),
+]
 Technology = Annotated[Codes, Field(description="Technology code or codes from the options, such as solar")]
 Year = Annotated[
     Union[int, list[int], None], Field(description="Year or years, such as 2024. All years if omitted")
@@ -46,6 +56,14 @@ Source = Annotated[Codes, Field(description="Source or sources, such as ember or
 Sources = Annotated[list[str], Field(description="Two or more sources to compare")]
 Unit = Annotated[
     Optional[str], Field(description="Convert the values, such as MW for capacity or PJ for generation")
+]
+Top = Annotated[
+    Optional[int],
+    Field(
+        ge=1,
+        description="Only the largest values, sorted, such as the 10 countries with the most solar "
+        "capacity. Needs a single metric, technology, year and source",
+    ),
 ]
 Limit = Annotated[int, Field(ge=1, le=MAX_ROWS, description="Largest number of rows to return")]
 TableFormat = Annotated[
@@ -83,6 +101,7 @@ def list_options(search: Search = None) -> dict:
             sources.append({"source": name, "release": None, "note": "No cached data"})
     return {
         "metrics": schema.UNITS,
+        "calculated_figures": _records(schema.figures()[["figure", "unit", "label", "formula"]]),
         "technologies": _records(schema.technologies()[["code", "parent", "label", "note"]]),
         "countries": dict(zip(countries["country"], countries["name"])),
         "sources": sources,
@@ -97,10 +116,11 @@ def get_statistics(
     year: Year = None,
     source: Source = "ember",
     unit: Unit = None,
+    top: Top = None,
     limit: Limit = 200,
     format: Format = "json",
 ) -> Union[dict, str, bytes]:
-    """Look up capacity, generation or emissions. Each row is one value with its unit and definition.
+    """Look up statistics or figures calculated from them. Each row is one value with its unit and definition.
 
     The result can also be a CSV file or a simple chart.
     """
@@ -113,9 +133,9 @@ def get_statistics(
         from . import chart  # slow to import, and only needed here
 
         if technology is None:
-            technology = chart.MAIN_TECHNOLOGIES
+            technology = chart.default_technologies(metric)
     data = query.get(
-        country=country, metric=metric, technology=technology, year=year, source=names, unit=unit
+        country=country, metric=metric, technology=technology, year=year, source=names, unit=unit, top=top
     )
     if format == "chart":
         return chart.draw(data, _citation(names))

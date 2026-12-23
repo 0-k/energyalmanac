@@ -39,6 +39,8 @@ def table(values, technology="solar", metric="generation"):
             "value": list(values.values()),
             "unit": "TWh",
             "source": "ember",
+            "source_label": "synthetic",
+            "status": "unknown",
             "basis": "mixed",
         }
     )

@@ -8,8 +8,11 @@ import hashlib
 import json
 import os
 import shutil
+import sys
 import tempfile
-from datetime import datetime, timezone
+import threading
+import time
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from pathlib import Path
@@ -55,12 +58,17 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def update(source: str) -> str:
+def update(source: str, max_age_days: Optional[float] = None) -> str:
     """Download the current release of ``source`` and add it to the cache.
 
     This is the only function that uses the network. A release is named after the date the source
     last changed its files, or after today if the source does not say. Nothing is added if the
     files are identical to a cached release.
+
+    Args:
+        source: ``"ember"`` or ``"eia"``.
+        max_age_days: Do nothing if the last successful update of the source was less than this many
+            days ago, e.g. to call this at the start of a script. The default always downloads.
 
     Returns:
         The name of the release, e.g. ``"2026-12-01"``.
@@ -69,12 +77,38 @@ def update(source: str) -> str:
         hint = " Use load_irena with files that you downloaded." if source == irena.SOURCE else ""
         raise ValueError(f"Cannot download {source!r}. Available sources: {DOWNLOADABLE}.{hint}")
     module = _SOURCES[source]
+    checked = cache_dir() / source / "last_update.txt"
+    if max_age_days is not None and releases(source) and checked.exists():
+        age = datetime.now(timezone.utc) - datetime.fromisoformat(checked.read_text(encoding="utf-8"))
+        if age < timedelta(days=max_age_days):
+            return releases(source)[-1]
 
     def fetch(directory: Path) -> Optional[datetime]:
         modified = [_download(url, directory / name) for name, url in module.FILES.items()]
-        return max((time for time in modified if time is not None), default=None)
+        return max((date for date in modified if date is not None), default=None)
 
-    return _add_release(module, fetch, urls=module.FILES)
+    release = _add_release(module, fetch, urls=module.FILES)
+    checked.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
+    return release
+
+
+def keep_updated(days: float) -> None:
+    """Update all downloadable sources in the background, now and whenever they are ``days`` old.
+
+    Only the servers use this, and only if their user asks for it. After an error, such as a missing
+    connection, the cached data stays in use and the next attempt follows a day later.
+    """
+
+    def run():
+        while True:
+            for source in DOWNLOADABLE:
+                try:
+                    update(source, max_age_days=days)
+                except Exception as error:  # A server must go on with the data it has.
+                    print(f"Could not update {source}: {error}", file=sys.stderr)
+            time.sleep(24 * 60 * 60)
+
+    threading.Thread(target=run, daemon=True, name="energyalmanac-update").start()
 
 
 def load_irena(*paths, areas: Optional[dict] = None) -> str:
@@ -136,7 +170,8 @@ def _add_release(module, fetch, **details) -> str:
             "sha256": hashes,
         }
         _build(module, directory, meta)
-        shutil.move(directory, source_dir / release)
+        # Unlike shutil.move, this fails if another process has just added the same release.
+        directory.rename(source_dir / release)
     return release
 
 

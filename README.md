@@ -1,7 +1,8 @@
 # energyalmanac
 
 National electricity statistics for energy modelers: installed capacity, annual generation and
-power-sector emissions by country, technology and year. All values share one tidy schema, and every
+power-sector emissions by country, technology and year, plus figures calculated from them, such as emissions
+per kWh and capacity factors. All values share one tidy schema, and every
 row names its source, release and definition.
 
 You can use it from Python, through an [MCP server for AI assistants](#use-with-an-ai-assistant) or through an
@@ -21,7 +22,7 @@ pip install git+https://github.com/0-k/energyalmanac
 
 ## Usage
 
-Download the data once, in Python or with `energyalmanac update` in a terminal. Only `update` uses the network, and older releases stay in the cache.
+Download the data once, in Python or with `energyalmanac update` in a terminal. Only `update` uses the network, and older releases stay in the cache. In a script that runs often, `ea.update("ember", max_age_days=30)` only downloads if the last update is older than that.
 
 ```python
 import energyalmanac as ea
@@ -50,6 +51,21 @@ try:
     ea.get(country="Germany")
 except ValueError as error:
     print(error)  # Unknown country 'Germany'. Did you mean 'DEU'?
+```
+
+Figures such as emissions per kWh, capacity factors, shares and growth rates are requested like a metric. They
+have the status `derived`, and their label holds the formula. All are listed in
+[docs/figures.md](docs/figures.md):
+
+```python
+import energyalmanac as ea
+
+intensity = ea.get(country="DEU", metric="emission_intensity", technology="total", year=2024)
+print(round(intensity["value"].item()), intensity["unit"].item())  # 340 g/kWh
+print(intensity["source_label"].item())  # Calculated: emissions / generation
+
+imports = ea.get(country="DEU", metric="import_share", year=2024)
+print(round(imports["value"].item(), 1), imports["unit"].item())  # 5.1 %
 ```
 
 `profile` shows one country and year with one row per technology, and `sources` lists the licence,
@@ -127,7 +143,7 @@ generation in Germany since 2015":
 ![Line chart of electricity generation in Germany by technology](docs/example_chart.png)
 
 If the client does not find the command, use its full path. The server is read-only and never downloads
-anything.
+anything, unless you start it with `--update-days 30` to refresh data that is older than 30 days.
 
 ## HTTP API
 
@@ -148,8 +164,8 @@ All paths, and how to run either server remotely, are in [docs/servers.md](docs/
   contain aggregates and their parts, so do not sum over all rows.
 - **`basis` holds the definition**, such as `net` or `gross` capacity. `mixed` means that it varies
   by country or fuel.
-- **Some sums are ours.** Rows with the status `derived` are sums that the source does not report,
-  such as EIA's total without pumped storage.
+- **Some values are ours.** Rows with the status `derived` are figures that you requested, or sums that the
+  source does not report, such as EIA's total without pumped storage.
 - **EIA does not split fossil capacity by fuel**, and it has no power-sector emissions.
 - **Ember's emissions are lifecycle CO2e**, not combustion CO2. Do not compare them with national
   inventories.

@@ -23,7 +23,7 @@ def test_get_without_filters_returns_everything():
 def test_result_can_be_changed_without_affecting_the_cache():
     table = ea.get()
     table["value"] = -1.0
-    assert (ea.get()["value"].dropna() >= 0).all()
+    assert (ea.get()["value"].dropna() != -1).all()
 
 
 @pytest.mark.parametrize(

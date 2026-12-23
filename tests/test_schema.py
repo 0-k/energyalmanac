@@ -65,7 +65,7 @@ def test_technology_tree_is_consistent():
     for code, parent in zip(tree["code"], tree["parent"]):
         assert parent == "" or parent in seen, f"{code} must come after its parent {parent}"
         seen.add(code)
-    assert set(tree.loc[tree["parent"] == "", "code"]) == {"total", "pumped_storage"}
+    assert set(tree.loc[tree["parent"] == "", "code"]) == {"total", "pumped_storage", "low_carbon"}
 
 
 def test_countries():

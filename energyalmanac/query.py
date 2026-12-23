@@ -8,7 +8,7 @@ from typing import Optional
 import pandas as pd
 from energyunits import EnergyUnitsError, Quantity
 
-from . import cache, schema
+from . import cache, figures, schema
 
 
 def as_list(value) -> list:
@@ -34,8 +34,8 @@ def check_known(values: list, known: dict, what: str) -> None:
         raise ValueError(f"Unknown {what} {value!r}. {hint}")
 
 
-def _check_years(years: list, data: pd.DataFrame) -> None:
-    first, last = int(data["year"].min()), int(data["year"].max())
+def _check_years(years: list, known: pd.Series) -> None:
+    first, last = int(known.min()), int(known.max())
     for year in years:
         if isinstance(year, (str, bool)) or not first <= year <= last or year != int(year):
             raise ValueError(f"Unknown year {year!r}. The data covers {first} to {last}.")
@@ -57,17 +57,22 @@ def get(
     source="ember",
     release: Optional[str] = None,
     unit: Optional[str] = None,
+    top: Optional[int] = None,
 ) -> pd.DataFrame:
     """Statistics as a long table with one value per row.
 
     Args:
         country: ISO 3166-1 alpha-3 code(s), e.g. ``"DEU"``. Kosovo is ``"XKX"``.
-        metric: ``"capacity"`` (GW), ``"generation"`` (TWh) and/or ``"emissions"`` (Mt).
+        metric: ``"capacity"`` (GW), ``"generation"``, ``"demand"``, ``"net_imports"`` (TWh) and/or
+            ``"emissions"`` (Mt), or a calculated figure such as ``"capacity_factor"``. ``None`` means all
+            except the calculated ones, which are listed in ``docs/figures.md``.
         technology: Technology code(s), e.g. ``"solar"``.
         year: Year(s), e.g. ``2024`` or ``range(2015, 2025)``.
         source: Source name(s). ``None`` means all with cached data.
         release: Cached release of the source. The default is the latest.
         unit: Convert the values with energyunits, e.g. to ``"MW"`` or ``"PJ"``. Needs a single metric.
+        top: Only the largest values, sorted, e.g. the 10 countries with the most solar capacity. Needs a
+            single metric, technology, year and source.
 
     Every filter accepts one value or an iterable, and ``None`` means all. Unknown values raise a
     ``ValueError``. Valid values without data give an empty table and a warning. A missing value is
@@ -75,28 +80,37 @@ def get(
 
     The technologies include aggregates and their parts, so do not sum over all of them.
     """
+    # The filters are used more than once, which would exhaust a generator.
+    country, metric, technology, year = (
+        None if value is None else as_list(value) for value in (country, metric, technology, year)
+    )
     info = schema.source_info().set_index("source")
     source_names = cached_sources() if source is None else as_list(source)
     check_known(source_names, info["name"].to_dict(), "source")
     data = pd.concat([cache.read(name, release) for name in source_names], ignore_index=True)
+    all_years = data["year"]
 
-    codes = {
-        "country": schema.countries().set_index("country")["name"].to_dict(),
-        "metric": {name: name for name in schema.UNITS},
-        "technology": schema.technologies().set_index("code")["label"].to_dict(),
-    }
-    selected = pd.Series(True, index=data.index)
-    for column, values in (("country", country), ("metric", metric), ("technology", technology)):
-        if values is not None:
-            values = as_list(values)
-            check_known(values, codes[column], column)
-            selected &= data[column].isin(values)
+    names = {name: name for name in [*schema.UNITS, *schema.figures()["figure"]]}
+    if country is not None:
+        check_known(country, schema.countries().set_index("country")["name"].to_dict(), "country")
+        data = data[data["country"].isin(country)]
+    if metric is not None:
+        check_known(metric, names, "metric")
+    if technology is not None:
+        check_known(technology, schema.technologies().set_index("code")["label"].to_dict(), "technology")
     if year is not None:
-        years = as_list(year)
-        _check_years(years, data)
-        selected &= data["year"].isin(years)
+        _check_years(year, all_years)
+    if metric is not None:
+        data = _with_figures(data, country, metric, year)
+    selected = pd.Series(True, index=data.index)
+    if technology is not None:
+        selected &= data["technology"].isin(technology)
+    if year is not None:
+        selected &= data["year"].isin(year)
 
     result = data[selected].reset_index(drop=True)
+    if top is not None:
+        result = _largest(result, top)
     if result.empty:
         warnings.warn("No data for this combination of filters.", stacklevel=2)
     if unit is not None:
@@ -105,11 +119,30 @@ def get(
     return result
 
 
+def _with_figures(data: pd.DataFrame, countries, metrics: list, years) -> pd.DataFrame:
+    """The rows of the requested metrics, with the calculated ones added."""
+    tables = [data[data["metric"].isin(metrics)]]
+    for name in metrics:
+        if name in schema.UNITS:
+            continue
+        for _, rows in data.groupby("source", sort=False):
+            tables.append(figures.calculate(name, rows, countries, years))
+    return pd.concat(tables, ignore_index=True)
+
+
+def _largest(data: pd.DataFrame, top: int) -> pd.DataFrame:
+    if (data[["metric", "technology", "year", "source"]].nunique() > 1).any():
+        raise ValueError("top needs a single metric, technology, year and source")
+    if top < 1:
+        raise ValueError("top must be at least 1")
+    return data.dropna(subset="value").nlargest(top, "value").reset_index(drop=True)
+
+
 def _convert(data: pd.DataFrame, unit: str) -> pd.DataFrame:
     units = data["unit"].unique()
     if len(units) > 1:
         raise ValueError(f"A unit needs a single metric, but the result has values in {', '.join(units)}")
-    if len(units) == 0:
+    if len(units) == 0 or unit == units[0]:
         return data
     try:
         values = Quantity(data["value"].to_numpy(), units[0]).to(unit).value
@@ -134,7 +167,8 @@ def profile(country: str, year: int, source: str = "ember", release: Optional[st
     tree = schema.technologies()
     table = tree.loc[tree["code"].isin(data["technology"]), ["code", "label", "parent"]]
     table = table.rename(columns={"code": "technology"}).reset_index(drop=True)
-    for metric, unit in schema.UNITS.items():
+    for metric in ("capacity", "generation", "emissions"):
+        unit = schema.UNITS[metric]
         rows = data[data["metric"] == metric].set_index("technology")
         table[f"{metric}_{unit}"] = table["technology"].map(rows["value"]).astype(float)
         table[f"{metric}_basis"] = table["technology"].map(rows["basis"])
