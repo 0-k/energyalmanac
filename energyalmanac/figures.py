@@ -28,15 +28,20 @@ MAIN_TECHNOLOGIES = [
 _INDEX = ["country", "technology", "year"]
 
 
-def calculate(figure: str, data: pd.DataFrame, countries: Optional[list], years: list) -> pd.DataFrame:
+def calculate(
+    figure: str, data: pd.DataFrame, countries: Optional[list], years: Optional[list]
+) -> pd.DataFrame:
     """Rows of one figure in the schema of the statistics.
 
     ``data`` holds the statistics of one source, with all years and technologies of the countries.
-    ``years`` are the requested years. Growth rates cover the time from the first to the last one.
+    ``years`` are the requested years, or ``None`` for all. Growth rates need them, because they cover the
+    time from the first to the last one.
     """
     inputs = _Inputs(data)
     kind, metric = _KINDS[figure]
     if kind is _growth:
+        if years is None or min(years) == max(years):
+            raise ValueError("Growth is an average over several years, so give the first and the last year")
         result = _growth(inputs, metric, min(years), max(years))
     elif kind is _country_share:
         result = _country_share(inputs, metric, countries)
@@ -57,7 +62,9 @@ def calculate(figure: str, data: pd.DataFrame, countries: Optional[list], years:
         source_label=f"Calculated: {label}",
         status="derived",
     )
-    table = table[table["year"].isin(years)].astype({"value": float})
+    if years is not None:
+        table = table[table["year"].isin(years)]
+    table = table.astype({"value": float})
     return table[schema.COLUMNS].sort_values(schema.KEY, ignore_index=True)
 
 
@@ -151,8 +158,6 @@ def _change(inputs: _Inputs, metric: str) -> tuple:
 
 
 def _growth(inputs: _Inputs, metric: str, first: int, last: int) -> tuple:
-    if first == last:
-        raise ValueError("Growth is an average over several years, so give the first and the last year")
     values, basis = inputs.value(metric), inputs.basis(metric)
     end = values[values.index.get_level_values("year") == last]
     start = _only(values, "year", first).reindex(end.index.droplevel("year")).to_numpy()

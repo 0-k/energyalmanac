@@ -16,7 +16,7 @@ They also work in the MCP server, the HTTP API, CSV files and charts. Every row 
 | `full_load_hours` | h | generation / average capacity |
 | `capacity_share`, `generation_share`, `emissions_share` | % | technology / total |
 | `capacity_change`, `generation_change`, `emissions_change` | % | change from the previous year |
-| `capacity_growth`, `generation_growth`, `emissions_growth` | % | average yearly growth from the first to the last requested year |
+| `capacity_growth`, `generation_growth`, `emissions_growth` | % | average yearly growth from the first to the last requested year, which you have to give |
 | `capacity_added` | GW | capacity − capacity of the previous year |
 | `import_share` | % | net imports / demand |
 | `emissions_volume_effect` | Mt | change in generation × average intensity of both years |

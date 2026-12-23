@@ -124,6 +124,8 @@ def test_growth():
     assert growth.index.tolist() == [2024] and growth[2024] == pytest.approx(10)
     with pytest.raises(ValueError, match="first and the last year"):
         calculate("capacity_growth", {("capacity", "total"): (1.0,)}, years=(2024,))
+    with pytest.raises(ValueError, match="first and the last year"):
+        figures.calculate("capacity_growth", synthetic(values), ["DEU"], None)
 
 
 @pytest.mark.usefixtures("ember")

@@ -126,7 +126,7 @@ def _with_figures(data: pd.DataFrame, countries, metrics: list, years) -> pd.Dat
         if name in schema.UNITS:
             continue
         for _, rows in data.groupby("source", sort=False):
-            tables.append(figures.calculate(name, rows, countries, years or sorted(rows["year"].unique())))
+            tables.append(figures.calculate(name, rows, countries, years))
     return pd.concat(tables, ignore_index=True)
 
 
