@@ -1,0 +1,89 @@
+Area,ISO 3 code,Year,Area type,Electricity source,Is aggregated source,Generation (TWh),Generation YoY change (TWh),Generation YoY change (%),Share of generation (%),Share of generation YoY change (% points),Emissions (MtCO2e),Emissions YoY change (MtCO2e),Emissions YoY change (%),Share of emissions (%),Emissions intensity (gCO2e/kWh),Continent,Ember region,EU member,OECD member,G20 member,G7 member,ASEAN member
+EU,,2023,Region,Solar,False,254.073,44.304,21.12,9.375,1.822,12.074,2.106,21.128,1.888,47.522,,,False,False,True,False,False
+EU,,2023,Region,Offshore wind,False,53.17,3.54,7.133,1.962,0.175,0.7,0.047,7.198,0.109,13.165,,,False,False,True,False,False
+EU,,2023,Region,Onshore wind,False,424.89,52.69,14.156,15.677,2.276,5.218,0.647,14.154,0.816,12.281,,,False,False,True,False,False
+EU,,2023,Region,Hydro,False,330.44,54.33,19.677,12.192,2.251,7.851,1.291,19.68,1.227,23.759,,,False,False,True,False,False
+EU,,2023,Region,Bioenergy,False,156.84,-8.43,-5.101,5.787,-0.163,33.909,-1.822,-5.099,5.301,216.201,,,False,False,True,False,False
+EU,,2023,Region,Other renewables,False,6.72,-0.21,-3.03,0.248,-0.002,0.253,-0.008,-3.065,0.04,37.649,,,False,False,True,False,False
+EU,,2023,Region,Nuclear,False,619.6,10.34,1.697,22.862,0.926,2.99,0.05,1.701,0.467,4.826,,,False,False,True,False,False
+EU,,2023,Region,Lignite,False,179.31,-63.39,-26.119,6.616,-2.122,178.307,-63.202,-26.17,27.877,994.406,,,False,False,True,False,False
+EU,,2023,Region,Gas,False,454.82,-79.13,-14.82,16.782,-2.443,207.51,-37.354,-15.255,32.442,456.246,,,False,False,True,False,False
+EU,,2023,Region,Other fossil,False,91.08,-14.79,-13.97,3.361,-0.451,59.931,-9.731,-13.969,9.37,658.004,,,False,False,True,False,False
+EU,,2023,Region,Net imports,False,-0.47,-13.41,-103.632,-0.017,-0.483,0.0,0.0,,0.0,0.0,,,False,False,True,False,False
+EU,,2023,Region,Wind,True,478.06,56.23,13.33,17.639,2.451,5.917,0.693,13.266,0.925,12.377,,,False,False,True,False,False
+EU,,2023,Region,Coal,True,318.59,-129.84,-28.954,11.755,-4.391,309.191,-125.405,-28.856,48.339,970.498,,,False,False,True,False,False
+EU,,2023,Region,Wind and solar,True,732.133,100.534,15.917,27.014,4.273,17.991,2.799,18.424,2.813,24.573,,,False,False,True,False,False
+EU,,2023,Region,"Hydro, bioenergy and other renewables",True,494.0,45.69,10.192,18.227,2.086,42.013,-0.539,-1.267,6.568,85.047,,,False,False,True,False,False
+EU,,2023,Region,Renewables,True,1226.133,146.224,13.54,45.241,6.359,60.004,2.26,3.914,9.381,48.938,,,False,False,True,False,False
+EU,,2023,Region,Clean,True,1845.733,156.564,9.269,68.103,7.285,62.993,2.309,3.805,9.848,34.129,,,False,False,True,False,False
+EU,,2023,Region,Fossil,True,864.49,-223.76,-20.561,31.897,-7.285,576.632,-172.491,-23.026,90.152,667.02,,,False,False,True,False,False
+EU,,2023,Region,Total generation,True,2710.223,-67.196,-2.419,100.0,0.0,639.625,-170.181,-21.015,100.0,236.005,,,False,False,True,False,False
+EU,,2023,Region,Demand,True,2709.753,-80.606,-2.889,99.983,-0.483,,,,,,,,False,False,True,False,False
+EU,,2023,Region,Hard coal,True,139.28,-66.45,-32.3,5.139,-2.268,130.884,-62.203,-32.215,20.463,939.719,,,False,False,True,False,False
+EU,,2023,Region,Thermal,True,1021.33,-232.19,-18.523,37.684,-7.449,610.541,-174.313,-22.21,95.453,597.79,,,False,False,True,False,False
+EU,,2024,Region,Solar,False,307.308,53.235,20.953,11.087,1.712,14.603,2.529,20.946,2.489,47.519,,,False,False,True,False,False
+EU,,2024,Region,Offshore wind,False,59.889,6.719,12.637,2.161,0.199,0.788,0.088,12.571,0.134,13.158,,,False,False,True,False,False
+EU,,2024,Region,Onshore wind,False,429.631,4.741,1.116,15.5,-0.177,5.276,0.058,1.112,0.899,12.28,,,False,False,True,False,False
+EU,,2024,Region,Hydro,False,369.68,39.24,11.875,13.337,1.145,8.784,0.933,11.884,1.497,23.761,,,False,False,True,False,False
+EU,,2024,Region,Bioenergy,False,156.85,0.01,0.006,5.659,-0.128,33.911,0.002,0.006,5.781,216.2,,,False,False,True,False,False
+EU,,2024,Region,Other renewables,False,6.68,-0.04,-0.595,0.241,-0.007,0.251,-0.002,-0.791,0.043,37.575,,,False,False,True,False,False
+EU,,2024,Region,Nuclear,False,649.55,29.95,4.834,23.435,0.573,3.134,0.144,4.816,0.534,4.825,,,False,False,True,False,False
+EU,,2024,Region,Lignite,False,165.73,-13.58,-7.573,5.979,-0.637,164.443,-13.864,-7.775,28.034,992.234,,,False,False,True,False,False
+EU,,2024,Region,Gas,False,431.23,-23.59,-5.187,15.558,-1.224,196.952,-10.558,-5.088,33.576,456.721,,,False,False,True,False,False
+EU,,2024,Region,Other fossil,False,89.11,-1.97,-2.163,3.215,-0.146,58.634,-1.297,-2.164,9.996,657.996,,,False,False,True,False,False
+EU,,2024,Region,Net imports,False,-12.31,-11.84,2519.149,-0.444,-0.427,0.0,0.0,,0.0,0.0,,,False,False,True,False,False
+EU,,2024,Region,Wind,True,489.52,11.46,2.397,17.661,0.022,6.064,0.147,2.484,1.034,12.388,,,False,False,True,False,False
+EU,,2024,Region,Coal,True,271.83,-46.76,-14.677,9.807,-1.948,264.256,-44.935,-14.533,45.05,972.137,,,False,False,True,False,False
+EU,,2024,Region,Wind and solar,True,796.829,64.696,8.837,28.748,1.734,20.667,2.676,14.874,3.523,25.937,,,False,False,True,False,False
+EU,,2024,Region,"Hydro, bioenergy and other renewables",True,533.21,39.21,7.937,19.237,1.01,42.946,0.933,2.221,7.321,80.542,,,False,False,True,False,False
+EU,,2024,Region,Renewables,True,1330.039,103.906,8.474,47.985,2.744,63.613,3.609,6.015,10.845,47.828,,,False,False,True,False,False
+EU,,2024,Region,Clean,True,1979.589,133.856,7.252,71.42,3.317,66.747,3.754,5.959,11.379,33.718,,,False,False,True,False,False
+EU,,2024,Region,Fossil,True,792.17,-72.32,-8.366,28.58,-3.317,519.842,-56.79,-9.849,88.621,656.225,,,False,False,True,False,False
+EU,,2024,Region,Total generation,True,2771.759,61.536,2.271,100.0,0.0,586.589,-53.036,-8.292,100.0,211.631,,,False,False,True,False,False
+EU,,2024,Region,Demand,True,2759.449,49.696,1.834,99.556,-0.427,,,,,,,,False,False,True,False,False
+EU,,2024,Region,Thermal,True,949.02,-72.31,-7.08,34.239,-3.445,553.753,-56.788,-9.301,94.402,583.5,,,False,False,True,False,False
+EU,,2024,Region,Hard coal,True,106.1,-33.18,-23.823,3.828,-1.311,99.814,-31.07,-23.739,17.016,940.754,,,False,False,True,False,False
+Germany,DEU,2023,Country or economy,Solar,False,63.87,3.57,5.92,12.605,1.968,3.035,0.17,5.934,1.647,47.518,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Offshore wind,False,23.89,-1.23,-4.896,4.715,0.284,0.314,-0.017,-5.136,0.17,13.144,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Onshore wind,False,116.65,16.96,17.013,23.021,5.435,1.432,0.208,16.993,0.777,12.276,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Hydro,False,21.24,3.62,20.545,4.192,1.084,0.505,0.086,20.525,0.274,23.776,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Bioenergy,False,51.26,2.66,5.473,10.116,1.543,11.082,0.575,5.473,6.015,216.192,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Other renewables,False,0.19,-0.02,-9.524,0.037,0.0,0.007,-0.001,-12.5,0.004,36.842,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Nuclear,False,7.22,-27.49,-79.199,1.425,-4.698,0.035,-0.132,-79.042,0.019,4.848,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Lignite,False,86.27,-29.97,-25.783,17.025,-3.48,85.028,-29.575,-25.806,46.151,985.603,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Gas,False,76.66,-2.39,-3.023,15.129,1.184,33.056,-1.03,-3.022,17.942,431.203,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Other fossil,False,20.96,-0.69,-3.187,4.136,0.317,13.792,-0.454,-3.187,7.486,658.015,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Net imports,False,9.22,36.48,-133.822,1.82,6.629,0.0,0.0,,0.0,0.0,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Wind,True,140.54,15.73,12.603,27.735,5.718,1.747,0.192,12.347,0.948,12.431,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Coal,True,124.78,-55.15,-30.651,24.625,-7.115,120.979,-53.091,-30.5,65.665,969.538,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Wind and solar,True,204.41,19.3,10.426,40.34,7.686,4.782,0.362,8.19,2.596,23.394,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,"Hydro, bioenergy and other renewables",True,72.69,6.26,9.423,14.345,2.626,11.594,0.66,6.036,6.293,159.499,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Renewables,True,277.1,25.56,10.161,54.685,10.312,16.376,1.022,6.656,8.889,59.098,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Clean,True,284.32,-1.93,-0.674,56.11,5.614,16.411,0.889,5.727,8.908,57.72,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Fossil,True,222.4,-58.23,-20.75,43.89,-5.614,167.826,-54.576,-24.539,91.093,754.613,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Total generation,True,506.72,-60.16,-10.612,100.0,0.0,184.237,-53.687,-22.565,100.0,363.587,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Demand,True,515.94,-23.68,-4.388,101.82,6.629,,,,,,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Thermal,True,273.66,-55.57,-16.879,54.006,-4.072,178.908,-54.001,-23.185,97.108,653.76,Europe,Europe,True,True,True,True,False
+Germany,DEU,2023,Country or economy,Hard coal,True,38.51,-25.18,-39.535,7.6,-3.635,35.95,-23.518,-39.547,19.513,933.524,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Solar,False,74.13,10.26,16.064,15.073,2.468,3.523,0.488,16.079,2.108,47.525,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Offshore wind,False,26.038,2.148,8.991,5.294,0.579,0.343,0.029,9.236,0.205,13.173,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Onshore wind,False,111.391,-5.259,-4.508,22.649,-0.372,1.368,-0.064,-4.469,0.818,12.281,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Hydro,False,23.83,2.59,12.194,4.845,0.653,0.566,0.061,12.079,0.339,23.752,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Bioenergy,False,51.08,-0.18,-0.351,10.386,0.27,11.043,-0.039,-0.352,6.606,216.19,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Other renewables,False,0.22,0.03,15.789,0.045,0.008,0.008,0.001,14.286,0.005,36.364,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Nuclear,False,0.0,-7.22,-100.0,0.0,-1.425,0.0,-0.035,-100.0,0.0,,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Lignite,False,78.88,-7.39,-8.566,16.038,-0.987,77.504,-7.524,-8.849,46.366,982.556,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Gas,False,78.41,1.75,2.283,15.943,0.814,33.81,0.754,2.281,20.227,431.195,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Other fossil,False,20.39,-0.57,-2.719,4.146,0.01,13.417,-0.375,-2.719,8.027,658.019,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Net imports,False,26.27,17.05,184.924,5.341,3.521,0.0,0.0,,0.0,0.0,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Wind,True,137.429,-3.111,-2.214,27.943,0.208,1.711,-0.036,-2.061,1.024,12.45,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Coal,True,106.33,-18.45,-14.786,21.62,-3.005,103.078,-17.901,-14.797,61.666,969.416,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Wind and solar,True,211.559,7.149,3.497,43.016,2.676,5.233,0.451,9.431,3.131,24.735,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,"Hydro, bioenergy and other renewables",True,75.13,2.44,3.357,15.276,0.931,11.618,0.024,0.207,6.95,154.639,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Renewables,True,286.689,9.589,3.46,58.292,3.607,16.851,0.475,2.901,10.081,58.778,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Clean,True,286.689,2.369,0.833,58.292,2.182,16.851,0.44,2.681,10.081,58.778,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Fossil,True,205.13,-17.27,-7.765,41.708,-2.182,150.305,-17.521,-10.44,89.919,732.73,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Total generation,True,491.819,-14.901,-2.941,100.0,0.0,167.156,-17.081,-9.271,100.0,339.873,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Demand,True,518.089,2.149,0.417,105.341,3.521,,,,,,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Hard coal,True,27.45,-11.06,-28.72,5.581,-2.019,25.574,-10.376,-28.862,15.299,931.658,Europe,Europe,True,True,True,True,False
+Germany,DEU,2024,Country or economy,Thermal,True,256.21,-17.45,-6.377,52.094,-1.912,161.348,-17.56,-9.815,96.525,629.749,Europe,Europe,True,True,True,True,False

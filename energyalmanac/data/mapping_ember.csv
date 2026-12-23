@@ -1,0 +1,40 @@
+file,source_label,code,note
+global,Solar,solar,Photovoltaic and solar thermal; AC and DC capacity are mixed across countries
+global,Wind,wind,
+global,Hydro,hydro,Excludes pumped storage where possible
+global,Bioenergy,bioenergy,
+global,Other renewables,other_renewables,"Geothermal, tidal and wave"
+global,Nuclear,nuclear,
+global,Coal,coal_total,Hard coal and lignite
+global,Gas,gas,Co-firing capacity is counted as gas
+global,Other fossil,other_fossil,"Oil, manufactured gases and waste"
+global,Fossil,fossil,
+global,Renewables,renewables,
+global,Total generation,total,
+global,Clean,,Excluded. Other grouping: renewables and nuclear
+global,Wind and solar,,Excluded. Other grouping
+global,"Hydro, bioenergy and other renewables",,Excluded. Other grouping
+global,Demand,,Excluded. Not generation
+global,Net imports,,Excluded. Not generation
+europe,Hard coal,hard_coal,
+europe,Lignite,lignite,
+europe,Onshore wind,onwind,
+europe,Offshore wind,offwind,No row where a country has none
+europe,Solar,,Excluded. Taken from the global file
+europe,Wind,,Excluded. Taken from the global file
+europe,Hydro,,Excluded. Taken from the global file
+europe,Bioenergy,,Excluded. Taken from the global file
+europe,Other renewables,,Excluded. Taken from the global file
+europe,Nuclear,,Excluded. Taken from the global file
+europe,Coal,,Excluded. Taken from the global file
+europe,Gas,,Excluded. Taken from the global file
+europe,Other fossil,,Excluded. Taken from the global file
+europe,Fossil,,Excluded. Taken from the global file
+europe,Renewables,,Excluded. Taken from the global file
+europe,Total generation,,Excluded. Taken from the global file
+europe,Clean,,Excluded. Other grouping: renewables and nuclear
+europe,Wind and solar,,Excluded. Other grouping
+europe,"Hydro, bioenergy and other renewables",,Excluded. Other grouping
+europe,Demand,,Excluded. Not generation
+europe,Net imports,,Excluded. Not generation
+europe,Thermal,,Excluded. Other grouping: fossil and bioenergy

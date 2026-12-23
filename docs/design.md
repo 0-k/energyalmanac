@@ -85,6 +85,7 @@ Checked in M0 [verified]; IDs and details are in `source_notes.md`.
 - Use the bulk file `https://www.eia.gov/opendata/bulk/INTL.zip`. It needs no key. The API (`https://api.eia.gov/v2/international`, key required) was not tested.
 - Generation is activity `12` (net, billion kWh). Capacity is activity `7` (million kW); net or gross is not stated, so its basis is `unknown`.
 - Coal, gas and petroleum are split for generation only, not for capacity.
+- Compare coal and gas with Ember for generation only. Compare capacity at `fossil` level.
 - The total includes pumped storage, whose generation is negative because it is net of pumping.
 - CO2 is whole-economy. Do not load it as `emissions`.
 
@@ -99,7 +100,7 @@ Checked in M0 [verified]; IDs and details are in `source_notes.md`.
 
 ### 3.4 Sources are not independent
 
-Ember takes most non-fossil capacity from IRENA. Agreement between those two is not confirmation. Store known upstream sources per source, metric and technology, and show them in every comparison.
+Ember takes most non-fossil capacity from IRENA. Agreement between those two is not confirmation. Store known upstream sources per source, country, metric and technology, and show them in every comparison.
 
 ## 4. Data model
 
@@ -127,6 +128,8 @@ Unique key: `country, year, metric, technology, source, release, basis`.
 - generation: `gross`, `net`, `mixed`, `unknown`
 - emissions: `combustion_co2`, `lifecycle_co2e`, `unknown`
 
+For Ember: non-fossil capacity is `net`, except solar, which is `mixed` (AC and DC). Fossil capacity and capacity aggregates are `mixed` (gross from Global Energy Monitor, net from IRENA). Generation is `mixed`: Ember aims for gross, but its US figures match EIA's net generation.
+
 Dataset-level facts go in a second table, `sources`: name, licence, attribution text, URL, retrieval time, file hash, methodology link, upstream sources.
 
 World and regional aggregates are dropped in v0.x. Map country names with an explicit table and raise an error on an unmapped name. Never drop it silently.
@@ -152,7 +155,7 @@ pumped_storage            (separate, never inside renewables)
 ```
 
 `technologies.csv`: `code, parent, label, pypsa_carrier, note`
-`mapping_<source>.csv`: `source_label, code, note`
+`mapping_<source>.csv`: `source_label, code, note`, plus `file` for Ember, which has two files. An empty code means the label is deliberately excluded.
 
 Rules:
 
@@ -192,7 +195,7 @@ ea.sources()                                                # -> licence, releas
 ```
 
 - Functions return plain DataFrames. Attribution also goes in `df.attrs`, but nothing may depend on it, because pandas can drop `attrs`.
-- `get` accepts a scalar or an iterable for each filter. Unknown values raise an error with suggestions.
+- `get` accepts a scalar or an iterable for each filter. Unknown values raise an error with suggestions. Valid values without data return an empty DataFrame and a warning.
 - `update` is explicit. No function downloads in the background. If the cache is empty, say which command to run.
 - Cache in the platform user cache directory. Keep older releases so results can be reproduced.
 
@@ -206,8 +209,9 @@ Checks flag; they never change or remove data. Thresholds live in one config fil
 
 | Check | Rule | Severity |
 |---|---|---|
-| Negative value | value < 0 | error |
-| Capacity factor | generation / (capacity × 8760 h) > 1 | error |
+| Negative value | value < 0, except `pumped_storage` generation, which is net of pumping | error |
+| Capacity factor | generation / (capacity × 8760 h) > 1 | warning |
+| Missing capacity | capacity is zero or null while generation > 0 | warning |
 | Capacity factor, by technology | outside a typical range, e.g. solar above 0.35 | warning |
 | Sum of parts | children differ from the reported parent by more than 1% | warning |
 | Year-on-year jump | capacity falls by more than 20% | info |
@@ -311,7 +315,7 @@ energyalmanac/
 └── pyproject.toml
 ```
 
-- Python 3.11+. Core dependencies: pandas, pyarrow, energyunits, and one HTTP client.
+- Python 3.11+. Core dependencies: pandas, pyarrow, energyunits, requests, and platformdirs for the cache directory.
 - Follow energyunits conventions: setuptools, black and isort at line length 110, flake8, pytest, GitHub Actions, README examples run as tests.
 - Code is MIT. Each source's data keeps its own licence; state this in the README and in `sources()`.
 

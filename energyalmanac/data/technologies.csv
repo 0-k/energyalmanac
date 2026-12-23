@@ -1,0 +1,24 @@
+code,parent,label,pypsa_carrier,note
+total,,Total,,Excludes pumped storage
+fossil,total,Fossil,,
+coal_total,fossil,Coal (hard coal and lignite),,"PyPSA splits this into coal and lignite, so there is no single carrier"
+hard_coal,coal_total,Hard coal,coal,PyPSA coal excludes lignite
+lignite,coal_total,Lignite,lignite,
+gas,fossil,Gas,OCGT;CCGT,Statistics do not split open-cycle and combined-cycle plants
+other_fossil,fossil,Other fossil,,"Oil and other fossil fuels, may include waste"
+oil,other_fossil,Oil,oil,
+other,other_fossil,Other fossil except oil,,
+nuclear,total,Nuclear,nuclear,
+renewables,total,Renewables,,
+hydro,renewables,Hydro,hydro;ror,Excludes pumped storage where the source allows it
+wind,renewables,Wind,,"PyPSA splits this into onshore and offshore, so there is no single carrier"
+onwind,wind,Onshore wind,onwind,
+offwind,wind,Offshore wind,offwind-ac;offwind-dc,Statistics do not split AC and DC connections
+solar,renewables,Solar,,Photovoltaic and solar thermal
+solar_pv,solar,Solar photovoltaic,solar,
+solar_csp,solar,Concentrated solar power,,No carrier found in the PyPSA-Earth configuration documentation
+bioenergy,renewables,Bioenergy,biomass,
+other_renewables,renewables,Other renewables,,"Geothermal, tidal and wave"
+geothermal,other_renewables,Geothermal,geothermal,
+marine,other_renewables,Marine (tidal and wave),,No carrier found in the PyPSA-Earth configuration documentation
+pumped_storage,,Pumped storage,PHS,"Separate, never inside renewables or total"

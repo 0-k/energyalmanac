@@ -1,0 +1,137 @@
+"""Public functions to look up statistics and their sources."""
+
+import difflib
+import warnings
+from collections.abc import Iterable
+from typing import Optional
+
+import pandas as pd
+
+from . import cache, schema
+
+
+def _as_list(value) -> list:
+    if isinstance(value, Iterable) and not isinstance(value, str):
+        return list(value)
+    return [value]
+
+
+def _check_known(values: list, known: dict, what: str) -> None:
+    """Raise if a value is not a key of ``known``, a dict of code -> name."""
+    for value in values:
+        if value in known:
+            continue
+        by_text = {text.lower(): code for code, name in known.items() for text in (str(name), str(code))}
+        matches = difflib.get_close_matches(str(value).lower(), by_text, n=3, cutoff=0.6)
+        suggestions = list(dict.fromkeys(by_text[match] for match in matches))
+        if suggestions:
+            hint = "Did you mean " + " or ".join(repr(code) for code in suggestions) + "?"
+        elif len(known) <= 30:
+            hint = f"Valid values: {list(known)}"
+        else:
+            hint = f"Valid values are codes such as {list(known)[:3]}"
+        raise ValueError(f"Unknown {what} {value!r}. {hint}")
+
+
+def _check_years(years: list, data: pd.DataFrame) -> None:
+    first, last = int(data["year"].min()), int(data["year"].max())
+    for year in years:
+        if isinstance(year, (str, bool)) or not first <= year <= last or year != int(year):
+            raise ValueError(f"Unknown year {year!r}. The data covers {first} to {last}.")
+
+
+def get(
+    country=None, metric=None, technology=None, year=None, source="ember", release: Optional[str] = None
+) -> pd.DataFrame:
+    """Statistics as a long table with one value per row.
+
+    Args:
+        country: ISO 3166-1 alpha-3 code(s), e.g. ``"DEU"``. Kosovo is ``"XKX"``.
+        metric: ``"capacity"`` (GW), ``"generation"`` (TWh) and/or ``"emissions"`` (Mt).
+        technology: Technology code(s), e.g. ``"solar"``.
+        year: Year(s), e.g. ``2024`` or ``range(2015, 2025)``.
+        source: Source name(s).
+        release: Cached release of the source. The default is the latest.
+
+    Every filter accepts one value or an iterable, and ``None`` means all. Unknown values raise a
+    ``ValueError``. Valid values without data give an empty table and a warning. A missing value is
+    ``NaN``; a zero was reported as zero.
+
+    The technologies include aggregates and their parts, so do not sum over all of them.
+    """
+    info = schema.source_info().set_index("source")
+    source_names = list(info.index) if source is None else _as_list(source)
+    _check_known(source_names, info["name"].to_dict(), "source")
+    data = pd.concat([cache.read(name, release) for name in source_names], ignore_index=True)
+
+    codes = {
+        "country": schema.countries().set_index("country")["name"].to_dict(),
+        "metric": {name: name for name in schema.UNITS},
+        "technology": schema.technologies().set_index("code")["label"].to_dict(),
+    }
+    selected = pd.Series(True, index=data.index)
+    for column, values in (("country", country), ("metric", metric), ("technology", technology)):
+        if values is not None:
+            values = _as_list(values)
+            _check_known(values, codes[column], column)
+            selected &= data[column].isin(values)
+    if year is not None:
+        years = _as_list(year)
+        _check_years(years, data)
+        selected &= data["year"].isin(years)
+
+    result = data[selected].reset_index(drop=True)
+    if result.empty:
+        warnings.warn("No data for this combination of filters.", stacklevel=2)
+    result.attrs["attribution"] = [info.loc[name, "attribution"] for name in source_names]
+    return result
+
+
+def profile(country: str, year: int, source: str = "ember", release: Optional[str] = None) -> pd.DataFrame:
+    """Capacity, generation and emissions of one country and year, one row per technology.
+
+    Rows follow the technology tree, and ``parent`` names the aggregate a technology belongs to.
+    ``NaN`` means that the source reports no value.
+    """
+    for name, value in (("country", country), ("source", source)):
+        if not isinstance(value, str):
+            raise TypeError(f"profile needs one {name}, got {value!r}")
+    if isinstance(year, Iterable):
+        raise TypeError(f"profile needs one year, got {year!r}")
+    data = get(country=country, year=year, source=source, release=release)
+
+    tree = schema.technologies()
+    table = tree.loc[tree["code"].isin(data["technology"]), ["code", "label", "parent"]]
+    table = table.rename(columns={"code": "technology"}).reset_index(drop=True)
+    for metric, unit in schema.UNITS.items():
+        rows = data[data["metric"] == metric].set_index("technology")
+        table[f"{metric}_{unit}"] = table["technology"].map(rows["value"]).astype(float)
+        table[f"{metric}_basis"] = table["technology"].map(rows["basis"])
+    table.insert(0, "country", country)
+    table.insert(1, "year", year)
+    table["source"] = source
+    table["release"] = data["release"].iloc[0] if len(data) else None
+    table.attrs["attribution"] = data.attrs["attribution"]
+    return table
+
+
+def sources() -> pd.DataFrame:
+    """Licence, attribution, links and cached releases of every source.
+
+    One row per source and cached release. A source without cached data has one row with an empty
+    release.
+    """
+    rows = []
+    for info in schema.source_info().to_dict("records"):
+        cached = cache.releases(info["source"])
+        for release in cached or [None]:
+            meta = cache.read_meta(info["source"], release) if release else {}
+            rows.append(
+                {
+                    **info,
+                    "release": release,
+                    "retrieved": meta.get("retrieved"),
+                    "sha256": meta.get("sha256"),
+                }
+            )
+    return pd.DataFrame(rows)
