@@ -12,23 +12,23 @@ Status: draft for implementation, 2026-12-23. Owner: Martin Klein.
 
 ## 1. What this is
 
-A free, open-source Python package that gives energy modelers high-level national electricity statistics from several public sources, in one tidy schema, with the definitions and provenance attached. An MCP server exposes the same functions to AI assistants.
+A free, open-source Python package that gives energy modelers high-level national electricity statistics from several public sources, in one tidy schema, with the definitions and provenance attached. An MCP server exposes the same functions to AI assistants, and an HTTP API to other programs.
 
 Metrics: installed capacity, annual generation, power-sector emissions; by country, technology and year.
 
-**Why it should exist.** Ember, IRENA and EIA can each be queried already, and third-party MCP wrappers exist. What we did not find is an open tool that aligns their definitions and says *why* two numbers differ. That comparison is the product. The loaders are plumbing.
+**Why it should exist.** Ember, IRENA and EIA can each be queried already, and third-party MCP wrappers exist. What we did not find is an open tool that aligns their definitions and says *why* two numbers differ. Quick lookups by AI assistants, for example for a report or a chart, are the core use (Martin, 2026-12-23). The comparison is the sanity check that sets it apart.
 
 **Users**
-1. Energy modelers calibrating or validating a base year (e.g. PyPSA-Earth).
-2. Analysts who need a citable country figure for a report.
-3. AI assistants answering either kind of question through MCP.
+1. AI assistants that look up figures through MCP for the people below.
+2. Analysts who need a citable country figure or a chart for a report.
+3. Energy modelers calibrating or validating a base year (e.g. PyPSA-Earth), in Python or through the HTTP API.
 
 ### Non-goals
 
 - Cost and performance assumptions. `technologydata` (Open Energy Transition) covers those.
 - Plant-level data. `powerplantmatching` covers that.
 - Sub-annual data, prices, forecasts and scenarios.
-- A hosted API or web app in v0.x.
+- A web app. A hosted MCP server and API are planned as M6, after the local versions.
 - One blended "best" value across sources. We show the sources side by side.
 - IEA data that is not openly licensed.
 
@@ -39,7 +39,7 @@ Metrics: installed capacity, annual generation, power-sector emissions; by count
 3. **Never split an aggregate.** If a source reports "Coal", do not guess hard coal and lignite.
 4. **Missing is not zero.** Keep nulls distinct from reported zeros.
 5. **Derived is labelled.** Our calculations never look like source data.
-6. **Same core everywhere.** The MCP tools are thin wrappers around the Python functions.
+6. **Same core everywhere.** The MCP tools and the HTTP API are thin wrappers around the Python functions.
 
 ## 3. Sources
 
@@ -96,7 +96,8 @@ Checked in M0 [verified]; IDs and details are in `source_notes.md`.
 - Therefore: **no downloader and no bundled IRENA data.** The user downloads the CSV and we parse it: `ea.load_irena("path/to/file.csv")`.
 - IRENA's 2026 publication says pumped hydro is included in total capacity but excluded from total generation.
 - `powerplantmatching.data.IRENASTAT` (PyPSA, on GitHub) already handles odd country names and technology labels. Read it first and check its licence before reusing code.
-- Before M5, Martin may ask info@irena.org for permission to redistribute.
+- The loader is based on published code that reads such files and was only tested with synthetic ones. See `irena.md`.
+- Martin may ask info@irena.org for permission to redistribute.
 
 ### 3.4 Sources are not independent
 
@@ -194,10 +195,12 @@ ea.compare(country="DEU", metric="generation", year=2024)   # -> DataFrame
 ea.profile("DEU", 2024, source="ember")                     # -> DataFrame
 ea.check(country="DEU", year=2024)                          # -> DataFrame of findings
 ea.sources()                                                # -> licence, release, citation
+ea.load_irena("capacity.csv", "generation.csv")             # files that the user downloaded
 ```
 
 - Functions return plain DataFrames. Attribution also goes in `df.attrs`, but nothing may depend on it, because pandas can drop `attrs`.
 - `get` accepts a scalar or an iterable for each filter. Unknown values raise an error with suggestions. Valid values without data return an empty DataFrame and a warning.
+- `get(..., unit="MW")` converts the values with energyunits. The result still has plain floats and a `unit` column.
 - `update` is explicit. No function downloads in the background. If the cache is empty, say which command to run.
 - Cache in the platform user cache directory. Keep older releases so results can be reproduced.
 
@@ -251,17 +254,21 @@ Quantity(1, "MWh", "coal").to("t", substance="CO2").value           # 0.34056, p
 
 **Dependency blocker.** energyunits is not on PyPI yet (404 on 2026-12-23), although its README says `pip install energyunits`. For development, pin the Git commit. PyPI rejects direct Git dependencies, so energyunits must be published first.
 
-## 9. MCP server
+## 9. MCP server and HTTP API
 
-- Local, over stdio: `energyalmanac mcp`. Optional extra: `pip install "energyalmanac[mcp]"`.
+- MCP: `energyalmanac mcp` over stdio, or `--http` for the streamable HTTP transport. Extra: `energyalmanac[mcp]`.
+- HTTP API: `energyalmanac api`, built with FastAPI. Extra: `energyalmanac[api]`.
+- Both call `service.py`, so their answers are identical. Details are in `servers.md`.
+- Both can run locally or remotely. The default address is `127.0.0.1`.
+- **Nothing served over HTTP includes IRENA data**, because its terms bar redistribution. Only the MCP server over stdio offers it, to its own user.
 - Use the official `mcp` SDK. In 2.4.1 the class is `MCPServer`, from `mcp.server`; older tutorials use `FastMCP`. It requires Python 3.11 or newer.
 
-| Tool | Wraps |
-|---|---|
-| `list_options` | Valid countries, technologies, years and sources |
-| `get_statistics` | `get` |
-| `compare_sources` | `compare` |
-| `country_profile` | `profile` |
+| Tool | HTTP path | Wraps |
+|---|---|---|
+| `list_options` | `/options` | Valid countries, technologies, years and sources |
+| `get_statistics` | `/statistics` | `get` |
+| `compare_sources` | `/compare` | `compare` |
+| `country_profile` | `/profile` | `profile` |
 
 - Every response includes units, basis, release and attribution.
 - Limit rows (default 200) and say when a result was cut.
@@ -270,7 +277,7 @@ Quantity(1, "MWh", "coal").to("t", substance="CO2").value           # 0.34056, p
 
 ## 10. Milestones
 
-Stop after each milestone and report.
+Stop after each milestone and report. (On 2026-12-23, Martin asked to continue through M5 without stopping.)
 
 **M0: Check the facts (no package code)**
 - Download both Ember files. Record headers, size, year range, distinct source labels and unmapped area names.
@@ -289,13 +296,22 @@ Stop after each milestone and report.
 **M3: EIA and compare**
 - Done when: a notebook compares Ember and EIA for 10 countries in the latest common year: DEU, FRA, POL, ESP, GBR, USA, CHN, IND, BRA, ZAF.
 - **Decision gate.** Are there meaningful differences, and can we explain a useful share of them? If not, stop: Ember's CSV alone is enough, and that is a fine result.
+- Result: differences are real, and about 60% have a possible cause. Martin decided to continue.
 
-**M4: MCP server**
+**M4: MCP server and HTTP API**
 - Done when: an assistant answers "How much solar did Spain have in 2024, and do sources agree?" with units, basis and citation.
 
 **M5: IRENA file import and first release**
 - `load_irena`, docs, citation file. Martin publishes energyunits first, then energyalmanac.
 - Optional: versioned Parquet snapshot on Zenodo with Ember and EIA data only.
+
+**M6: Distribution and hosted version (planned; each step needs Martin's go-ahead)**
+1. PyPI release, so that `uvx --from "energyalmanac[mcp]" energyalmanac mcp` starts the server without an installation.
+2. Listing in the official MCP registry, which was in preview when checked. It needs the PyPI package, a `server.json`, and an `mcp-name:` line in the README.
+3. Docker image with the MCP server, the API, and Ember and EIA data.
+4. Hosted MCP server and API at a public HTTPS address, so that people can connect with a link. No IRENA data. Set request limits before opening it.
+5. Listing in other directories, such as Smithery or Glama, and in Claude's connector directory. The latter only takes remote servers or plugins. It asks for a privacy policy, a support contact and tool titles with read-only hints. Our tools have both.
+- Done when: someone without Python can add the link to their assistant and get a cited figure.
 
 ## 11. Repository
 
@@ -309,10 +325,13 @@ energyalmanac/
 │   ├── schema.py          # columns, allowed values, validation
 │   ├── cache.py
 │   ├── cli.py
+│   ├── service.py         # answers of both servers
 │   ├── mcp_server.py
+│   ├── http_api.py
 │   ├── sources/           # ember.py, eia.py, irena.py
 │   └── data/              # technologies.csv, mapping_*.csv, upstream_*.csv, countries.csv, thresholds
-├── docs/source_notes.md
+├── docs/
+├── notebooks/
 ├── tests/fixtures/
 └── pyproject.toml
 ```
@@ -334,6 +353,10 @@ energyalmanac/
 3. **IRENA permission:** ask, or stay with manual import.
 4. **Derived combustion CO2:** offer an estimate from generation, assumed efficiency and IPCC factors? If so, clearly labelled and not before v0.2.
 5. **Next emissions source** after v0.1, since only Ember is confirmed to give power-sector emissions so far.
+6. **Hosting: where?** Recommendation: a container platform that scales to zero, such as Google Cloud Run in an EU region. Start with a small limit on instances and only make the address public once it has run for a while.
+7. **Hosting: cost?** Recommendation: set a budget alert and a hard limit on instances. Cloud Run's free tier was 180,000 vCPU-seconds and 2 million requests per month for request-based billing when checked, which should cover early use. Check the current terms first.
+8. **Hosting: who operates it?** Someone has to update data, watch errors and pay. Recommendation: Martin, with a personal account and no uptime promise, until there are regular users.
+9. **Automatic updates.** Today only an explicit `update` downloads. Recommendation: keep that rule in the package, and run `energyalmanac update` on a schedule on the hosted server. Ember's robots.txt disallows crawlers, so ask Ember first.
 
 ## 13. Main risks
 
@@ -342,4 +365,5 @@ energyalmanac/
 | Source formats change, as Ember's did in July 2026 | Header checks, cached releases, weekly live test |
 | Mapping errors look like real differences | Mapping in reviewed CSV files, original label kept on every row |
 | Sources share upstream data, so agreement misleads | Show shared upstream sources in `compare` |
-| Maintenance outlives interest | Few sources, no hosting, decision gate after M3 |
+| Maintenance outlives interest | Few sources, decision gate after M3, hosting only as a separate step (M6) |
+| A hosted server is misused or becomes expensive | Read-only, row limit, instance and request limits, budget alert |

@@ -10,7 +10,7 @@ Example::
 """
 
 from ._version import __version__
-from .cache import CacheEmptyError, update
+from .cache import CacheEmptyError, load_irena, update
 from .checks import check
 from .comparison import compare
 from .query import get, profile, sources
@@ -25,6 +25,7 @@ __all__ = [
     "check",
     "compare",
     "get",
+    "load_irena",
     "profile",
     "sources",
     "update",

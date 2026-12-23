@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use energyalmanac, please cite it, and also cite the source of the data you used."
+title: energyalmanac
+abstract: "National electricity statistics from several public sources in one tidy schema, with definitions and provenance."
+type: software
+authors:
+  - family-names: Klein
+    given-names: Martin
+license: MIT
+repository-code: "https://github.com/0-k/energyalmanac"

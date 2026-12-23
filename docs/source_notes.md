@@ -201,6 +201,11 @@ This is a preview for the M3 decision, not the M3 comparison. EIA relative to Em
 - **US solar, wind and nuclear generation match** because Ember takes US generation from EIA. That is not independent confirmation.
 - **EIA's South African wind generation looks wrong.** It falls from 9.72 TWh in 2023 to 1.07 TWh in 2024, while Ember reports 11.10 TWh. This is the kind of finding `compare` should surface.
 
+## IRENA
+
+No file from IRENA was downloaded, because its terms prohibit automated access. What is known about the format,
+and from where, is in [irena.md](irena.md).
+
 ## Changes to the design
 
 Accepted on 2026-12-23 and included in `design.md`. Changes 4 to 6 are for M2 and M3.

@@ -1,0 +1,27 @@
+source_label,code,note
+Total renewable,renewables,Capitalisation varies between releases
+Total non-renewable,,Contents not verified
+Renewable hydropower,hydro,Added to mixed hydropower
+Mixed hydropower,hydro,Plants with natural inflow and pumping
+Pumped hydro,pumped_storage,
+Marine energy,marine,
+Wind energy,wind,
+Onshore wind energy,onwind,
+Offshore wind energy,offwind,
+Solar energy,solar,
+Solar photovoltaic,solar_pv,
+Solar thermal energy,solar_csp,
+Bioenergy,bioenergy,Includes renewable waste only
+Solid biofuels,,Part of bioenergy
+Renewable waste,,Part of bioenergy
+Liquid biofuels,,Part of bioenergy
+Gas biofuels,,Part of bioenergy
+Geothermal energy,geothermal,
+Nuclear energy,nuclear,
+Coal,coal_total,
+Oil,oil,
+Natural gas,gas,
+Fossil fuels,,Total or remainder; not verified
+Non-renewable waste,,Not a separate technology here
+Other non-renewable energy,,Contents not verified
+Other non-renewable energy n.e.s.,,Contents not verified
