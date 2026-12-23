@@ -205,16 +205,16 @@ ea.sources()                                                # -> licence, releas
 
 ## 7. Plausibility checks
 
-Checks flag; they never change or remove data. Thresholds live in one config file. The numbers below are starting points to tune on real data.
+Checks flag; they never change or remove data. Thresholds live in one config file, `thresholds.toml`, tuned on Ember in M2. Results and reasons are in `checks.md`. A check only looks at the most detailed technologies with capacity, so that aggregates do not repeat a finding.
 
 | Check | Rule | Severity |
 |---|---|---|
 | Negative value | value < 0, except `pumped_storage` generation, which is net of pumping | error |
-| Capacity factor | generation / (capacity × 8760 h) > 1 | warning |
-| Missing capacity | capacity is zero or null while generation > 0 | warning |
+| Capacity factor | generation / (capacity × 8760 h) > 1, for at least 0.1 GW | warning |
+| Missing capacity | capacity is zero or null while generation is above 0.1 TWh and 1% of the total | warning |
 | Capacity factor, by technology | outside a typical range, e.g. solar above 0.35 | warning |
-| Sum of parts | children differ from the reported parent by more than 1% | warning |
-| Year-on-year jump | capacity falls by more than 20% | info |
+| Sum of parts | a complete set of children differs from the reported parent by more than 1% and 0.01 units | warning |
+| Year-on-year jump | capacity falls by more than 20% and 0.1 GW | info |
 | Combustion efficiency | see below | warning |
 
 **Capacity factor caveat.** Capacity is usually a year-end value. Use the average of the two year-ends when both exist, or fast-growing solar looks wrong.

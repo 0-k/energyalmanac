@@ -11,6 +11,7 @@ Example::
 
 from ._version import __version__
 from .cache import CacheEmptyError, update
+from .checks import check
 from .query import get, profile, sources
 from .schema import SchemaError
 from .sources.ember import SourceFormatError
@@ -20,6 +21,7 @@ __all__ = [
     "SchemaError",
     "SourceFormatError",
     "__version__",
+    "check",
     "get",
     "profile",
     "sources",
