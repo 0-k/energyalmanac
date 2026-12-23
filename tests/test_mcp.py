@@ -128,3 +128,11 @@ def test_http(both):
         process.terminate()
         process.wait()
     assert json.loads(result.content[0].text)["row_count"] > 5
+
+
+def test_formats(both):
+    filters = {"country": "DEU", "metric": "generation", "year": 2024}
+    (image,) = call("get_statistics", **filters, format="chart").content
+    assert (image.type, image.mime_type) == ("image", "image/png")
+    (table,) = call("get_statistics", **filters, format="csv").content
+    assert table.text.startswith("country,year,")

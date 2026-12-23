@@ -121,6 +121,11 @@ Then add the server to your assistant. Many clients use this format:
 }
 ```
 
+Answers are JSON by default. You can also ask for a CSV file or a chart, such as "make a chart of electricity
+generation in Germany since 2015":
+
+![Line chart of electricity generation in Germany by technology](docs/example_chart.png)
+
 If the client does not find the command, use its full path. The server is read-only and never downloads
 anything.
 
@@ -176,4 +181,5 @@ data is [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) and must be at
 in the public domain, and EIA asks for attribution. IRENA's data is not included and may not be
 redistributed without permission.
 
-To cite the software, see [CITATION.cff](CITATION.cff). Please also cite the source of the data.
+Please cite both the source of the data and energyalmanac. Every answer of the servers contains both
+citations, and [CITATION.cff](CITATION.cff) describes the software.

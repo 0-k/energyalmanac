@@ -1,4 +1,6 @@
-"""Answers of the MCP server and the HTTP API, as plain dicts with their provenance.
+"""Answers of the MCP server and the HTTP API, with their provenance.
+
+Each function returns a dict for JSON, a string for CSV or the bytes of a PNG image.
 
 Both servers call these functions, which only read the cache and never download anything.
 
@@ -7,7 +9,7 @@ that only its own user can reach may set ``allow_restricted`` to include them.
 """
 
 import json
-from typing import Annotated, Optional, Union
+from typing import Annotated, Literal, Optional, Union
 
 import pandas as pd
 from pydantic import Field
@@ -18,7 +20,7 @@ INSTRUCTIONS = """\
 National electricity statistics by country, technology and year: capacity (GW), generation (TWh) and
 power-sector emissions (Mt).
 
-- Always give the unit, the source and its release, and the attribution from "sources".
+- Always give the unit, and cite both the source of the data and energyalmanac, as in "citation".
 - "basis" is the definition of a value, for example net or gross. "mixed" means that it varies, and
   "unknown" that the source does not say.
 - null means that a source reports no value. It is not zero.
@@ -46,6 +48,17 @@ Unit = Annotated[
     Optional[str], Field(description="Convert the values, such as MW for capacity or PJ for generation")
 ]
 Limit = Annotated[int, Field(ge=1, le=MAX_ROWS, description="Largest number of rows to return")]
+TableFormat = Annotated[
+    Literal["json", "csv"],
+    Field(description="json, or csv for a file in which every row has its citation"),
+]
+Format = Annotated[
+    Literal["json", "csv", "chart"],
+    Field(
+        description="json, csv for a file in which every row has its citation, or chart for a "
+        "PNG image. A chart needs a single metric: several years give lines, one year gives bars"
+    ),
+]
 Search = Annotated[
     Optional[str], Field(description="Only list countries whose name or code contains this text")
 ]
@@ -73,6 +86,7 @@ def list_options(search: Search = None) -> dict:
         "technologies": _records(schema.technologies()[["code", "parent", "label", "note"]]),
         "countries": dict(zip(countries["country"], countries["name"])),
         "sources": sources,
+        "citation": schema.CITATION,
     }
 
 
@@ -84,16 +98,29 @@ def get_statistics(
     source: Source = "ember",
     unit: Unit = None,
     limit: Limit = 200,
-) -> dict:
-    """Look up capacity, generation or emissions. Each row is one value with its unit and definition."""
+    format: Format = "json",
+) -> Union[dict, str, bytes]:
+    """Look up capacity, generation or emissions. Each row is one value with its unit and definition.
+
+    The result can also be a CSV file or a simple chart.
+    """
     if source is None:
         names = [name for name in query.cached_sources() if _is_allowed(name)]
     else:
         names = query.as_list(source)
     _check_allowed(names)
+    if format == "chart":
+        from . import chart  # slow to import, and only needed here
+
+        if technology is None:
+            technology = chart.MAIN_TECHNOLOGIES
     data = query.get(
         country=country, metric=metric, technology=technology, year=year, source=names, unit=unit
     )
+    if format == "chart":
+        return chart.draw(data, _citation(names))
+    if format == "csv":
+        return _csv(data, names, limit)
     return _response(data.drop(columns="release"), names, limit)
 
 
@@ -104,7 +131,8 @@ def compare_sources(
     year: Year = None,
     sources: Sources = ("ember", "eia"),
     limit: Limit = 200,
-) -> dict:
+    format: TableFormat = "json",
+) -> Union[dict, str]:
     """Compare sources side by side and name possible causes of the differences.
 
     Without a technology, the table has the most detailed technologies that both sources report.
@@ -114,6 +142,8 @@ def compare_sources(
     data = comparison.compare(
         country=country, metric=metric, year=year, technology=technology, sources=sources
     )
+    if format == "csv":
+        return _csv(data.assign(reasons=data["reasons"].map("; ".join)), sources, limit)
     response = _response(data.drop(columns=["release_a", "release_b"]), sources, limit)
     used = {code for row in response["rows"] for code in row["reasons"]}
     explanations = schema.reasons().set_index("code")["explanation"]
@@ -125,10 +155,13 @@ def country_profile(
     country: Annotated[str, Field(description="ISO 3166-1 alpha-3 code, such as DEU")],
     year: int,
     source: Annotated[str, Field(description="One source, such as ember or eia")] = "ember",
-) -> dict:
+    format: TableFormat = "json",
+) -> Union[dict, str]:
     """Show all technologies of one country and year. The units are in the column names."""
     _check_allowed([source])
     data = query.profile(country, year, source=source)
+    if format == "csv":
+        return _csv(data, [source], MAX_ROWS)
     return _response(data.drop(columns=["source", "release"]), [source], MAX_ROWS)
 
 
@@ -145,6 +178,7 @@ def _check_allowed(sources: list) -> None:
 
 def _response(data: pd.DataFrame, sources: list, limit: int) -> dict:
     response = {
+        "citation": " ".join(_citation(sources)),
         "sources": [_source(name) for name in sources],
         "row_count": len(data),
         "rows": _records(data.head(limit)),
@@ -154,6 +188,25 @@ def _response(data: pd.DataFrame, sources: list, limit: int) -> dict:
     elif data.empty:
         response["note"] = "The filters are valid, but the sources report nothing for this combination."
     return response
+
+
+def _csv(data: pd.DataFrame, sources: list, limit: int) -> str:
+    """A CSV file. It has no place for a note, so too many rows are an error instead of being cut."""
+    if len(data) > limit:
+        raise ValueError(f"The result has {len(data)} rows, but the limit is {limit}. Use more filters")
+    if "source" in data:
+        citations = {name: " ".join(_citation([name])) for name in sources}
+        data = data.assign(citation=data["source"].map(citations))
+    else:
+        data = data.assign(citation=" ".join(_citation(sources)))
+    return data.to_csv(index=False, lineterminator="\n")
+
+
+def _citation(sources: list) -> list:
+    """The sources of the data with their release, and this package."""
+    found = [_source(name) for name in sources]
+    data = "; ".join(f"{info['attribution']}, release {info['release']}" for info in found)
+    return [f"Data: {data}.", f"Compiled with {schema.CITATION}"]
 
 
 def _source(name: str) -> dict:

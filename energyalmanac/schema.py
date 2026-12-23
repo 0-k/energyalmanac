@@ -7,6 +7,11 @@ import numpy as np
 import pandas as pd
 from energyunits import Quantity
 
+from ._version import __version__
+
+#: How to cite this package. The data has its own attribution, see :func:`source_info`.
+CITATION = f"energyalmanac {__version__}, https://github.com/0-k/energyalmanac"
+
 DATA_DIR = Path(__file__).parent / "data"
 
 UNITS = {"capacity": "GW", "generation": "TWh", "emissions": "Mt"}
