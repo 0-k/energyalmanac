@@ -13,6 +13,7 @@ from ._version import __version__
 from .cache import CacheEmptyError, load_irena, update
 from .checks import check
 from .comparison import compare
+from .costs import lcoe
 from .query import get, profile, sources
 from .schema import SchemaError
 from .sources import SourceFormatError
@@ -25,6 +26,7 @@ __all__ = [
     "check",
     "compare",
     "get",
+    "lcoe",
     "load_irena",
     "profile",
     "sources",

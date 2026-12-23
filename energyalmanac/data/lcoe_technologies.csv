@@ -1,0 +1,24 @@
+technology,group,label,measure,lifetime,note
+onwind,onwind,Onshore wind,lcoe,30,
+offwind,offwind,Offshore wind,lcoe,30,
+solar_pv,solar_pv,Solar PV,lcoe,30,Utility scale
+solar_pv_battery,,Solar PV with battery,lcoe,,Without additional charging costs. Not comparable with the LCOE of solar PV alone
+hydro_reservoir,hydro,Hydro (reservoir),lcoe,60,
+biomass,bioenergy,Biomass,lcoe,30,Counted as carbon neutral
+biomass_ccus,bioenergy,Biomass with CCUS,lcoe,30,Has a credit for captured carbon. Transport and storage of carbon are not included
+geothermal,geothermal,Geothermal,lcoe,30,
+nuclear_near_term,nuclear,"Nuclear, near term",lcoe,60,Large reactors that are built now
+nuclear_noak,nuclear,"Nuclear, Nth of a kind",lcoe,60,"Large reactors after learning effects, which need continuous construction"
+nuclear_lto,nuclear,"Nuclear, lifetime extension",lcoe,,"Existing reactors for another 10, 20 or 40 years, see design"
+smr_near_term,nuclear,"SMR, near term",lcoe,40,Small modular reactor. Still in development
+smr_noak,nuclear,"SMR, Nth of a kind",lcoe,40,Small modular reactor. Still in development. After learning effects
+coal,hard_coal,Coal,lcoe,40,Black coal
+coal_ccus,hard_coal,Coal with CCUS,lcoe,40,Transport and storage of carbon are not included
+gas_ccgt,gas,Gas (CCGT),lcoe,30,
+gas_ccgt_ccus,gas,Gas (CCGT) with CCUS,lcoe,30,Transport and storage of carbon are not included
+gas_ocgt,gas,Gas (OCGT),lcoe,30,
+gas_engine,gas,Gas engine,lcoe,30,
+hydrogen_ccgt,,Hydrogen (CCGT),lcoe,30,
+hydrogen_ocgt,,Hydrogen (OCGT),lcoe,30,
+battery,,Battery (4 hours),lcos,20,Without charging costs
+pumped_storage,pumped_storage,Pumped storage,lcos,60,Without charging costs

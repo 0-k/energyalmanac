@@ -84,6 +84,16 @@ def profile(country: str, year: int, source: str = "ember", format: service.Tabl
     return _respond(service.country_profile(country, year, source, format))
 
 
+@app.get("/lcoe", description=service.get_lcoe.__doc__)
+def lcoe(
+    country: Codes = None,
+    technology: Codes = None,
+    limit: service.Limit = 200,
+    format: service.LcoeFormat = "json",
+) -> Response:
+    return _respond(service.get_lcoe(country, technology, limit, format))
+
+
 def add_mcp(host: str) -> None:
     """Also serve the MCP server at ``/mcp``, so that one address is enough for both."""
     from . import mcp_server

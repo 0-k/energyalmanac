@@ -41,6 +41,7 @@ _add_tool(service.list_options, "List options")
 _add_tool(service.get_statistics, "Get electricity statistics")
 _add_tool(service.compare_sources, "Compare sources")
 _add_tool(service.country_profile, "Show country profile")
+_add_tool(service.get_lcoe, "Get levelised costs")
 
 
 def run() -> None:

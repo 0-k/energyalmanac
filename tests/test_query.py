@@ -98,7 +98,10 @@ def test_sources():
 
 def test_sources_without_cached_data(tmp_path, monkeypatch):
     monkeypatch.setenv("ENERGYALMANAC_CACHE_DIR", str(tmp_path / "empty"))
-    assert ea.sources()["release"].isna().all()
+    releases = ea.sources().set_index("source")["release"]
+    # The LCOE report is part of the package.
+    assert releases.pop("nea") == "2025"
+    assert releases.isna().all()
 
 
 def test_unit(ember):

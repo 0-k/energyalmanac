@@ -198,7 +198,7 @@ def profile(country: str, year: int, source: str = "ember", release: Optional[st
 
 
 def sources() -> pd.DataFrame:
-    """Licence, attribution, links and cached releases of every source.
+    """Licence, attribution, links and cached releases of every source, and of the LCOE report.
 
     One row per source and cached release. A source without cached data has one row with an empty
     release.
@@ -216,4 +216,6 @@ def sources() -> pd.DataFrame:
                     "sha256": meta.get("sha256"),
                 }
             )
+    # Part of the package, so there is always one release and nothing was downloaded.
+    rows.append({**schema.lcoe_source().iloc[0], "release": "2025", "retrieved": None, "sha256": None})
     return pd.DataFrame(rows)

@@ -16,6 +16,7 @@ Both give the same answers from the same functions. They are read-only and need 
 | `get_statistics` | `/statistics` | Look up values and [calculated figures](figures.md), convert units, or rank countries with `top` |
 | `compare_sources` | `/compare` | Compare sources and name possible causes of differences |
 | `country_profile` | `/profile` | All technologies of one country and year |
+| `get_lcoe` | `/lcoe` | [Levelised costs](lcoe.md) of new power plants. Needs no data in the cache |
 
 ## HTTP examples
 
@@ -24,6 +25,7 @@ curl "http://127.0.0.1:8000/statistics?country=DEU&country=FRA&metric=capacity&t
 curl "http://127.0.0.1:8000/compare?country=ESP&metric=capacity&year=2024"
 curl "http://127.0.0.1:8000/statistics?country=DEU&metric=emission_intensity&technology=total&year=2024"
 curl "http://127.0.0.1:8000/statistics?metric=capacity&technology=solar&year=2024&top=10"
+curl "http://127.0.0.1:8000/lcoe?country=DEU&technology=gas"
 ```
 
 Every answer has `rows`, `row_count` and `sources` with release and attribution. If rows were cut, `note` says
@@ -38,8 +40,8 @@ please keep both citations when you use a result.
 | Format | Available for | Citation |
 |---|---|---|
 | `json` | everything | `citation`, with details in `sources` |
-| `csv` | statistics, compare, profile | column `citation` in every row |
-| `chart` | statistics | at the bottom of the image |
+| `csv` | statistics, compare, profile, LCOE | column `citation` in every row |
+| `chart` | statistics, LCOE | at the bottom of the image |
 
 ```bash
 curl -o germany.csv "http://127.0.0.1:8000/statistics?country=DEU&year=2024&format=csv"

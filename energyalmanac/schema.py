@@ -55,6 +55,16 @@ def _read_data(name: str) -> pd.DataFrame:
     return pd.read_csv(DATA_DIR / name, dtype=str, keep_default_na=False)
 
 
+def read_data(name: str) -> pd.DataFrame:
+    """A copy of a table of the package, with all values as text."""
+    return _read_data(name).copy()
+
+
+def lcoe_source() -> pd.DataFrame:
+    """Licence, attribution and links of the report with the LCOE. It is not a source of statistics."""
+    return read_data("lcoe_source.csv")
+
+
 def countries() -> pd.DataFrame:
     """Known countries: ISO 3166-1 alpha-3 code and name."""
     return _read_data("countries.csv").copy()
