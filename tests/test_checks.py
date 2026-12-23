@@ -160,7 +160,7 @@ def test_check_filters_by_country_and_year(ember):
     kenya = ea.check(country="KEN", year=2024)
     assert "other_renewables" in set(kenya.loc[kenya["check"] == "missing_capacity", "technology"])
     assert set(kenya["country"]) == {"KEN"} and set(kenya["year"]) == {2024}
-    assert set(ea.check(year=2024)["country"]) == {"KEN", "LKA"}
+    assert set(ea.check(year=2024)["country"]) == {"KEN", "LKA", "USA"}
     assert ea.check("DEU", 2024).empty
     with pytest.raises(ValueError, match="Did you mean 'KEN'"):
         ea.check(country="Kenya")

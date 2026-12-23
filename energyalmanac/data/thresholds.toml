@@ -33,3 +33,17 @@ absolute = 0.01
 # Both must be exceeded.
 relative = 0.20
 min_fall_GW = 0.1
+
+[compare]
+# Values agree if either difference is within its limit (absolute in GW, TWh or Mt).
+agree_relative = 0.01
+agree_absolute = 0.05
+same_value_relative = 0.001
+
+# Largest gap that a cause may explain, relative to the higher value. Beyond it, a difference stays unexplained.
+# These are judgements. Ember itself converts gross to net with 6 % for thermal plants and 1 % for others.
+gross_net_thermal = 0.10
+gross_net_other = 0.03
+size_threshold = 0.20
+solar_ac_dc = 0.30
+category_scope = 0.50

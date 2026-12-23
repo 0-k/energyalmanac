@@ -18,7 +18,7 @@ BLOCKS = re.findall(
 
 
 @pytest.mark.parametrize("code, text", BLOCKS)
-def test_readme_example(code, text, ember):
+def test_readme_example(code, text, both):
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
         exec(compile(code, str(README), "exec"), {})

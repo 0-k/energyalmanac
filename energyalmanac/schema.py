@@ -17,7 +17,8 @@ BASES = {
     "emissions": {"combustion_co2", "lifecycle_co2e", "unknown"},
 }
 
-STATUSES = {"reported", "estimated", "preliminary", "unknown"}
+# "derived" marks sums that energyalmanac calculated because the source does not report them.
+STATUSES = {"reported", "estimated", "preliminary", "derived", "unknown"}
 
 COLUMNS = [
     "country",
@@ -64,6 +65,55 @@ def source_info() -> pd.DataFrame:
 def mapping(source: str) -> pd.DataFrame:
     """Technology mapping of a source. An empty code means deliberately excluded."""
     return _read_data(f"mapping_{source}.csv").copy()
+
+
+def areas(source: str) -> pd.DataFrame:
+    """Area codes of a source that differ from ISO 3166-1. An empty country means excluded."""
+    return _read_data(f"areas_{source}.csv").copy()
+
+
+def upstream(source: str) -> pd.DataFrame:
+    """Where a source takes its values from, by country, metric, technology and years."""
+    return _read_data(f"upstream_{source}.csv").copy()
+
+
+def reasons() -> pd.DataFrame:
+    """Reason codes of ``compare`` with their explanation."""
+    return _read_data("reasons.csv").copy()
+
+
+def add_derived(df: pd.DataFrame) -> pd.DataFrame:
+    """Add aggregates that the source does not report, as the sum of their complete parts.
+
+    An aggregate is only added to a metric for which the source reports all its parts and never the
+    aggregate itself. The sum is null if a part is null. Derived rows have the status "derived".
+    """
+    tree = technologies()
+    children = tree[tree["parent"] != ""].groupby("parent")["code"].agg(list)
+    for metric in df["metric"].unique():
+        # Backwards through the tree, so that parts are derived before the aggregates they belong to.
+        for parent in reversed(tree["code"].tolist()):
+            rows = df[df["metric"] == metric]
+            reported = set(rows["technology"])
+            if parent not in children or parent in reported or not set(children[parent]) <= reported:
+                continue
+            parts = rows[rows["technology"].isin(children[parent])]
+            groups = parts.groupby(["country", "year"])
+            derived = groups["value"].agg(["sum", "count", "size"])
+            derived["value"] = derived["sum"].where(derived["count"] == len(children[parent]))
+            derived["basis"] = groups["basis"].first().where(groups["basis"].nunique() == 1, "mixed")
+            derived = derived[derived["size"] == len(children[parent])].reset_index()
+            derived = derived.assign(
+                metric=metric,
+                technology=parent,
+                unit=UNITS[metric],
+                source=rows["source"].iloc[0],
+                release=rows["release"].iloc[0],
+                source_label="Sum of " + ", ".join(children[parent]),
+                status="derived",
+            )
+            df = pd.concat([df, derived[COLUMNS]], ignore_index=True)
+    return df
 
 
 def to_standard_unit(values, unit: str, metric: str) -> np.ndarray:

@@ -10,13 +10,13 @@ import pandas as pd
 from . import cache, schema
 
 
-def _as_list(value) -> list:
+def as_list(value) -> list:
     if isinstance(value, Iterable) and not isinstance(value, str):
         return list(value)
     return [value]
 
 
-def _check_known(values: list, known: dict, what: str) -> None:
+def check_known(values: list, known: dict, what: str) -> None:
     """Raise if a value is not a key of ``known``, a dict of code -> name."""
     for value in values:
         if value in known:
@@ -60,8 +60,8 @@ def get(
     The technologies include aggregates and their parts, so do not sum over all of them.
     """
     info = schema.source_info().set_index("source")
-    source_names = list(info.index) if source is None else _as_list(source)
-    _check_known(source_names, info["name"].to_dict(), "source")
+    source_names = list(info.index) if source is None else as_list(source)
+    check_known(source_names, info["name"].to_dict(), "source")
     data = pd.concat([cache.read(name, release) for name in source_names], ignore_index=True)
 
     codes = {
@@ -72,11 +72,11 @@ def get(
     selected = pd.Series(True, index=data.index)
     for column, values in (("country", country), ("metric", metric), ("technology", technology)):
         if values is not None:
-            values = _as_list(values)
-            _check_known(values, codes[column], column)
+            values = as_list(values)
+            check_known(values, codes[column], column)
             selected &= data[column].isin(values)
     if year is not None:
-        years = _as_list(year)
+        years = as_list(year)
         _check_years(years, data)
         selected &= data["year"].isin(years)
 

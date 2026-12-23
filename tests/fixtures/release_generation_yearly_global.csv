@@ -67,6 +67,38 @@ Kenya,KEN,2024,Country or economy,Clean,True,12.999,0.755,6.166,92.001,1.667,2.0
 Kenya,KEN,2024,Country or economy,Fossil,True,1.13,-0.18,-13.74,7.998,-1.667,0.57,0.744,-0.118,-13.689,63.065,658.407,Africa,Africa,False,False,False,False,False
 Kenya,KEN,2024,Country or economy,Total generation,True,14.129,0.575,4.242,99.998,-0.001,2.6199999999999997,1.18,-0.098,-7.668,100.023,83.516,Africa,Africa,False,False,False,False,False
 Kenya,KEN,2024,Country or economy,Demand,True,15.619,1.175,8.135,110.544,3.979,,,,,,,Africa,Africa,False,False,False,False,False
+South Africa,ZAF,2023,Country or economy,Solar,False,14.743,4.342,41.746,6.331,1.981,8.01,0.701,0.207,41.903,0.421,47.548,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Wind,False,11.6,1.9,19.588,4.981,0.924,3.44,0.112,0.019,20.43,0.067,9.655,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Hydro,False,2.0,-1.1,-35.484,0.859,-0.437,0.75,0.048,-0.026,-35.135,0.029,24.0,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Bioenergy,False,0.47,0.11,30.556,0.202,0.051,0.26,0.102,0.024,30.769,0.061,217.021,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Nuclear,False,8.1,-2.0,-19.802,3.478,-0.746,1.93,0.042,-0.01,-19.231,0.025,5.185,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Coal,False,192.29,-9.48,-4.698,82.569,-1.814,45.89,162.999,-8.147,-4.76,97.942,847.673,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Gas,False,0.0,0.0,,0.0,0.0,1.29,0.0,0.0,,0.0,,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Other fossil,False,3.68,0.0,0.0,1.58,0.041,2.42,2.421,0.0,0.0,1.455,657.88,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Net imports,False,-0.55,0.96,-63.576,-0.236,0.396,,0.0,0.0,,0.0,0.0,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Wind and solar,True,26.343,6.242,31.053,11.312,2.905,11.45,0.812,0.224,38.095,0.488,30.824,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,"Hydro, bioenergy and other renewables",True,2.47,-0.99,-28.613,1.061,-0.386,1.01,0.149,-0.002,-1.325,0.09,60.324,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Renewables,True,28.813,5.252,22.291,12.372,2.518,12.459999999999999,0.961,0.222,30.041,0.577,33.353,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Clean,True,36.913,3.252,9.661,15.85,1.772,14.389999999999999,1.003,0.212,26.802,0.603,27.172,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Fossil,True,195.97,-9.48,-4.614,84.15,-1.772,49.6,165.42,-8.147,-4.694,99.397,844.109,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Total generation,True,232.883,-6.228,-2.605,100.0,0.0,63.989999999999995,166.424,-7.935,-4.551,100.0,714.625,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2023,Country or economy,Demand,True,232.333,-5.268,-2.217,99.764,0.396,,,,,,,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Solar,False,18.394,3.651,24.764,7.429,1.098,9.06,0.874,0.173,24.679,0.492,47.515,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Wind,False,11.1,-0.5,-4.31,4.483,-0.498,3.44,0.107,-0.005,-4.464,0.06,9.64,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Hydro,False,1.1,-0.9,-45.0,0.444,-0.415,0.75,0.026,-0.022,-45.833,0.015,23.636,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Bioenergy,False,0.47,0.0,0.0,0.19,-0.012,0.26,0.102,0.0,0.0,0.057,217.021,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Nuclear,False,7.8,-0.3,-3.704,3.15,-0.328,1.93,0.04,-0.002,-4.762,0.023,5.128,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Coal,False,206.81,14.52,7.551,83.521,0.952,46.69,175.22,12.221,7.498,98.634,847.251,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Gas,False,0.0,0.0,,0.0,0.0,1.29,0.0,0.0,,0.0,,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Other fossil,False,1.94,-1.74,-47.283,0.783,-0.797,2.42,1.277,-1.144,-47.253,0.719,658.247,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Net imports,False,-1.3,-0.75,136.364,-0.525,-0.289,,0.0,0.0,,0.0,0.0,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Wind and solar,True,29.494,3.151,11.961,11.911,0.599,12.5,0.981,0.169,20.813,0.552,33.261,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,"Hydro, bioenergy and other renewables",True,1.57,-0.9,-36.437,0.634,-0.427,1.01,0.128,-0.021,-14.094,0.072,81.529,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Renewables,True,31.064,2.251,7.812,12.545,0.173,13.51,1.109,0.148,15.401,0.624,35.7,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Clean,True,38.864,1.951,5.285,15.695,-0.155,15.44,1.149,0.146,14.556,0.647,29.565,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Fossil,True,208.75,12.78,6.521,84.305,0.155,50.4,176.497,11.077,6.696,99.353,845.495,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Total generation,True,247.614,14.731,6.325,100.0,0.0,65.84,177.646,11.222,6.743,100.0,717.431,Africa,Africa,False,False,True,False,False
+South Africa,ZAF,2024,Country or economy,Demand,True,246.314,13.981,6.018,99.475,-0.289,,,,,,,Africa,Africa,False,False,True,False,False
 Sri Lanka,LKA,2023,Country or economy,Solar,False,1.0,0.16,19.048,6.101,1.086,0.96,0.048,0.008,20.0,0.702,48.0,Asia,Asia,False,False,False,False,False
 Sri Lanka,LKA,2023,Country or economy,Wind,False,0.82,0.08,10.811,5.003,0.585,0.27,0.01,0.001,11.111,0.146,12.195,Asia,Asia,False,False,False,False,False
 Sri Lanka,LKA,2023,Country or economy,Hydro,False,5.98,-0.79,-11.669,36.486,-3.932,1.85,0.142,-0.019,-11.801,2.078,23.746,Asia,Asia,False,False,False,False,False
@@ -97,6 +129,40 @@ Sri Lanka,LKA,2024,Country or economy,Clean,True,9.073,1.113,13.982,51.722,3.156
 Sri Lanka,LKA,2024,Country or economy,Fossil,True,8.469,0.039,0.463,48.278,-3.156,,6.804,0.198,2.997,96.118,803.401,Asia,Asia,False,False,False,False,False
 Sri Lanka,LKA,2024,Country or economy,Total generation,True,17.542,1.152,7.029,100.0,0.0,,7.079,0.246,3.6,100.003,403.546,Asia,Asia,False,False,False,False,False
 Sri Lanka,LKA,2024,Country or economy,Demand,True,17.542,1.152,7.029,100.0,0.0,,,,,,,Asia,Asia,False,False,False,False,False
+United States,USA,2023,Country or economy,Solar,False,238.94,33.87,16.516,5.617,0.833,139.93,11.469,1.626,16.519,0.686,47.999,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Wind,False,421.14,-13.16,-3.03,9.9,-0.231,147.52,3.583,-0.112,-3.031,0.214,8.508,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Hydro,False,239.01,-9.75,-3.919,5.619,-0.184,84.3,5.736,-0.234,-3.92,0.343,23.999,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Bioenergy,False,47.2,-4.65,-8.968,1.11,-0.1,9.85,10.856,-1.07,-8.972,0.65,230.0,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Other renewables,False,18.45,0.29,1.597,0.434,0.01,0.99,0.701,0.011,1.594,0.042,37.995,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Nuclear,False,774.87,3.33,0.432,18.215,0.217,95.71,4.195,0.018,0.431,0.251,5.414,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Coal,False,675.11,-156.4,-18.809,15.87,-3.527,199.77,641.232,-148.24,-18.777,38.366,949.819,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Gas,False,1806.06,119.0,7.054,42.456,3.102,543.15,970.4,63.939,7.054,58.06,537.302,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Other fossil,False,33.13,-5.51,-14.26,0.779,-0.122,33.28,23.191,-3.857,-14.26,1.388,700.0,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Net imports,False,18.9,-22.31,-54.137,0.444,-0.517,,0.0,0.0,,0.0,0.0,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Wind and solar,True,660.08,20.71,3.239,15.517,0.602,287.45000000000005,15.052,1.514,11.183,0.901,22.803,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,"Hydro, bioenergy and other renewables",True,304.66,-14.11,-4.426,7.162,-0.274,95.13999999999999,17.293,-1.293,-6.957,1.035,56.762,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Renewables,True,964.74,6.6,0.689,22.679,0.329,382.59000000000003,32.346,0.222,0.691,1.935,33.528,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Clean,True,1739.61,9.93,0.574,40.894,0.546,478.29999999999995,36.541,0.24,0.661,2.186,21.005,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Fossil,True,2514.3,-42.91,-1.678,59.106,-0.546,776.1999999999999,1634.822,-88.159,-5.117,97.814,650.21,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Total generation,True,4253.91,-32.98,-0.769,100.0,0.0,1254.5,1671.363,-87.919,-4.997,100.0,392.9,North America,North America,False,True,True,True,False
+United States,USA,2023,Country or economy,Demand,True,4272.81,-55.29,-1.277,100.444,-0.517,,,,,,,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Solar,False,303.75,64.81,27.124,6.918,1.301,177.59,14.58,3.111,27.125,0.865,48.0,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Wind,False,451.9,30.76,7.304,10.291,0.391,152.65,3.846,0.263,7.34,0.228,8.511,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Hydro,False,237.04,-1.97,-0.824,5.398,-0.221,84.15,5.689,-0.047,-0.819,0.338,24.0,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Bioenergy,False,46.42,-0.78,-1.653,1.057,-0.053,9.87,10.677,-0.179,-1.649,0.634,230.009,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Other renewables,False,17.52,-0.93,-5.041,0.399,-0.035,0.89,0.666,-0.035,-4.993,0.04,38.014,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Nuclear,False,781.86,6.99,0.902,17.806,-0.409,96.83,4.233,0.038,0.906,0.251,5.414,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Coal,False,652.16,-22.95,-3.399,14.852,-1.018,192.74,619.596,-21.636,-3.374,36.764,950.067,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Gas,False,1869.9,63.84,3.535,42.585,0.129,546.01,1004.701,34.301,3.535,59.615,537.302,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Other fossil,False,30.47,-2.66,-8.029,0.694,-0.085,33.07,21.329,-1.862,-8.029,1.266,700.0,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Net imports,False,13.81,-5.09,-26.931,0.315,-0.129,,0.0,0.0,,0.0,0.0,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Wind and solar,True,755.65,95.57,14.479,17.209,1.692,330.24,18.426,3.374,22.416,1.093,24.384,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,"Hydro, bioenergy and other renewables",True,300.98,-3.68,-1.208,6.854,-0.308,94.91000000000001,17.031,-0.262,-1.515,1.011,56.585,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Renewables,True,1056.63,91.89,9.525,24.063,1.384,425.15,35.457,3.111,9.618,2.104,33.557,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Clean,True,1838.49,98.88,5.684,41.869,0.975,521.98,39.69,3.149,8.618,2.355,21.588,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Fossil,True,2552.53,38.23,1.521,58.131,-0.975,771.82,1645.626,10.804,0.661,97.645,644.704,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Total generation,True,4391.02,137.11,3.223,100.0,0.0,1293.8000000000002,1685.316,13.953,0.835,100.0,383.81,North America,North America,False,True,True,True,False
+United States,USA,2024,Country or economy,Demand,True,4404.83,132.02,3.09,100.315,-0.129,,,,,,,North America,North America,False,True,True,True,False
 World,,2023,Region,Solar,False,1701.752,346.715,25.587,5.705,1.036,1422.01,81.002,16.495,25.571,0.56,47.599,,,False,False,False,False,False
 World,,2023,Region,Wind,False,2317.965,212.263,10.08,7.771,0.515,1018.16,27.016,2.77,11.425,0.187,11.655,,,False,False,False,False,False
 World,,2023,Region,Hydro,False,4253.507,-83.194,-1.918,14.26,-0.683,1269.91,101.151,-1.977,-1.917,0.699,23.781,,,False,False,False,False,False

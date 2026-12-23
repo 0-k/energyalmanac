@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 
 from .. import schema
+from . import SourceFormatError
 
 SOURCE = "ember"
 
@@ -67,10 +68,6 @@ _NET_CAPACITY = {
     "bioenergy",
     "other_renewables",
 }
-
-
-class SourceFormatError(ValueError):
-    """A source file does not look like the format this version was written for."""
 
 
 def load(directory: Path, release: str) -> pd.DataFrame:

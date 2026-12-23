@@ -4,8 +4,9 @@ National electricity statistics for energy modelers: installed capacity, annual 
 power-sector emissions by country, technology and year. All values share one tidy schema, and every
 row names its source, release and definition.
 
-**Status:** early development. The only source so far is [Ember](https://ember-energy.org/). EIA and
-a comparison between sources come next; see the [design document](docs/design.md).
+**Status:** early development, with two sources: [Ember](https://ember-energy.org/) and the
+[U.S. Energy Information Administration](https://www.eia.gov/international/) (EIA). Plans are in the
+[design document](docs/design.md).
 
 ## Installation
 
@@ -23,6 +24,7 @@ Download the data once. Only `update` uses the network, and older releases stay 
 import energyalmanac as ea
 
 ea.update("ember")
+ea.update("eia")
 
 solar = ea.get(country="DEU", metric="capacity", technology="solar", year=2024)
 print(solar["value"].item(), solar["unit"].item(), solar["basis"].item())  # 91.2 GW mixed
@@ -53,8 +55,27 @@ germany = ea.profile("DEU", 2024).set_index("technology")
 print(germany.loc["lignite", "generation_TWh"])  # 78.88
 print(germany.loc["lignite", "parent"])  # coal_total
 
-print(ea.sources()["attribution"].item())  # Ember, Yearly Electricity Data, CC-BY-4.0
+print(ea.sources().set_index("source").loc["ember", "licence"])  # CC-BY-4.0
 ```
+
+`compare` puts the sources side by side and names possible causes of the differences:
+
+```python
+import energyalmanac as ea
+
+result = ea.compare(country="DEU", metric="capacity", year=2024)
+for row in result[~result["agrees"]].itertuples():
+    print(f"{row.technology}: {row.value_a:.1f} and {row.value_b:.1f} GW, {', '.join(row.reasons)}")
+```
+
+```text
+fossil: 68.8 and 90.2 GW, unexplained
+hydro: 5.5 and 4.5 GW, pumped_storage
+bioenergy: 8.9 and 9.9 GW, category_scope
+other_renewables: 1.1 and 0.0 GW, unexplained
+```
+
+The reason codes and their limits are described in [docs/compare.md](docs/compare.md).
 
 `check` lists implausible values. It only flags them, and a finding is a reason to look closer, not
 proof of an error:
@@ -79,6 +100,9 @@ The rules and thresholds are described in [docs/checks.md](docs/checks.md).
   contain aggregates and their parts, so do not sum over all rows.
 - **`basis` holds the definition**, such as `net` or `gross` capacity. `mixed` means that it varies
   by country or fuel.
+- **Some sums are ours.** Rows with the status `derived` are sums that the source does not report,
+  such as EIA's total without pumped storage.
+- **EIA does not split fossil capacity by fuel**, and it has no power-sector emissions.
 - **Ember's emissions are lifecycle CO2e**, not combustion CO2. Do not compare them with national
   inventories.
 - **`NaN` is not zero.** `NaN` means that the source reports no value. Ember has no capacity before
@@ -105,4 +129,5 @@ black . && isort . && flake8
 ## License
 
 The code is MIT licensed, see [LICENSE](LICENSE). The data keeps the licence of its source: Ember's
-data is [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) and must be attributed.
+data is [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) and must be attributed. EIA's data is
+in the public domain, and EIA asks for attribution.
