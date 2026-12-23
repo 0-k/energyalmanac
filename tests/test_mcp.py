@@ -79,7 +79,10 @@ def test_rows_are_limited(both):
 @pytest.mark.filterwarnings("ignore:No data")
 def test_empty_result_is_explained(both):
     result = rows("get_statistics", country="KEN", technology="hard_coal")
-    assert result["rows"] == [] and "report nothing" in result["note"]
+    assert (
+        result["rows"] == []
+        and "There is data for 2023 to 2024 and these technologies: bio" in result["note"]
+    )
 
 
 def test_list_options(ember):

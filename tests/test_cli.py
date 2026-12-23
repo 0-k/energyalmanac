@@ -29,7 +29,7 @@ def test_import_irena(offline, tmp_path, capsys):
 def test_api_is_local_by_default(monkeypatch):
     from energyalmanac import http_api
 
-    monkeypatch.setattr(http_api.uvicorn, "run", lambda app, host, port: started.append((host, port)))
+    monkeypatch.setattr(http_api.uvicorn, "run", lambda app, host, port, **_: started.append((host, port)))
     started = []
     cli.main(["api"])
     assert started == [("127.0.0.1", 8000)]

@@ -1,0 +1,7 @@
+# Only what the Dockerfile copies.
+*
+!energyalmanac
+!pyproject.toml
+!README.md
+!LICENSE
+**/__pycache__

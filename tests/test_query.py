@@ -43,6 +43,29 @@ def test_unknown_values_raise_with_suggestions(query, message):
         ea.get(**query)
 
 
+@pytest.mark.parametrize(
+    "query, message",
+    [
+        ({"country": "UK"}, "Use ISO 3166-1 alpha-3 codes"),
+        ({"technology": "coal"}, "Did you mean 'coal_total' or 'hard_coal'"),
+        ({"technology": "wind onshore"}, "Did you mean 'onwind'"),
+        ({"metric": "capacity factor"}, "Did you mean 'capacity_factor'"),
+    ],
+)
+def test_suggestions_do_not_mislead(query, message):
+    with pytest.raises(ValueError, match=message):
+        ea.get(**query)
+
+
+def test_empty_results_say_what_there_is():
+    with pytest.warns(
+        UserWarning, match="data for 2023 to 2024 and these technologies: bioenergy, coal_total"
+    ):
+        ea.get(country="DEU", metric="capacity", technology="onwind")
+    with pytest.warns(UserWarning, match="none of these metrics for these countries"):
+        ea.get(country="FRA", metric="capacity")
+
+
 def test_valid_filters_without_data_warn():
     with pytest.warns(UserWarning, match="No data"):
         assert ea.get(country="DEU", technology="pumped_storage").empty

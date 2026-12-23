@@ -206,7 +206,7 @@ def _response(data: pd.DataFrame, sources: list, limit: int) -> dict:
     if len(data) > limit:
         response["note"] = f"Cut to the first {limit} of {len(data)} rows. Use more filters to see the rest."
     elif data.empty:
-        response["note"] = "The filters are valid, but the sources report nothing for this combination."
+        response["note"] = data.attrs.get("note", "No data for this combination of filters.")
     return response
 
 

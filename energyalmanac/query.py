@@ -22,8 +22,13 @@ def check_known(values: list, known: dict, what: str) -> None:
     for value in values:
         if value in known:
             continue
+        if what == "country" and len(str(value)) == 2:
+            # Similar three-letter codes can belong to other countries: UK is not UKR.
+            raise ValueError(f"Unknown country {value!r}. Use ISO 3166-1 alpha-3 codes, such as 'DEU'")
         by_text = {text.lower(): code for code, name in known.items() for text in (str(name), str(code))}
-        matches = difflib.get_close_matches(str(value).lower(), by_text, n=3, cutoff=0.6)
+        words = set(str(value).lower().replace("_", " ").split())
+        matches = [text for text in by_text if words and words <= set(text.replace("_", " ").split())][:3]
+        matches = matches or difflib.get_close_matches(str(value).lower(), by_text, n=3, cutoff=0.6)
         suggestions = list(dict.fromkeys(by_text[match] for match in matches))
         if suggestions:
             hint = "Did you mean " + " or ".join(repr(code) for code in suggestions) + "?"
@@ -87,21 +92,23 @@ def get(
     info = schema.source_info().set_index("source")
     source_names = cached_sources() if source is None else as_list(source)
     check_known(source_names, info["name"].to_dict(), "source")
-    data = pd.concat([cache.read(name, release) for name in source_names], ignore_index=True)
-    all_years = data["year"]
+    tables = [cache.read(name, release) for name in source_names]
+    all_years = pd.concat([table["year"].agg(["min", "max"]) for table in tables])
 
     names = {name: name for name in [*schema.UNITS, *schema.figures()["figure"]]}
     if country is not None:
         check_known(country, schema.countries().set_index("country")["name"].to_dict(), "country")
-        data = data[data["country"].isin(country)]
+        tables = [table[table["country"].isin(country)] for table in tables]
     if metric is not None:
         check_known(metric, names, "metric")
     if technology is not None:
         check_known(technology, schema.technologies().set_index("code")["label"].to_dict(), "technology")
     if year is not None:
         _check_years(year, all_years)
+    data = pd.concat(tables, ignore_index=True)
     if metric is not None:
         data = _with_figures(data, country, metric, year)
+    before = data
     selected = pd.Series(True, index=data.index)
     if technology is not None:
         selected &= data["technology"].isin(technology)
@@ -112,11 +119,21 @@ def get(
     if top is not None:
         result = _largest(result, top)
     if result.empty:
-        warnings.warn("No data for this combination of filters.", stacklevel=2)
+        result.attrs["note"] = f"No data for this combination of filters. {_why_empty(before)}"
+        warnings.warn(result.attrs["note"], stacklevel=2)
     if unit is not None:
         result = _convert(result, unit)
     result.attrs["attribution"] = [info.loc[name, "attribution"] for name in source_names]
     return result
+
+
+def _why_empty(data: pd.DataFrame) -> str:
+    """What the sources do have for the requested countries and metrics."""
+    data = data.dropna(subset="value")
+    if data.empty:
+        return "The sources have none of these metrics for these countries."
+    years = f"{data['year'].min()} to {data['year'].max()}"
+    return f"There is data for {years} and these technologies: {', '.join(sorted(set(data['technology'])))}."
 
 
 def _with_figures(data: pd.DataFrame, countries, metrics: list, years) -> pd.DataFrame:

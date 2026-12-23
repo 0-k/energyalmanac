@@ -80,9 +80,13 @@ class _Inputs:
 
     def basis(self, *metrics) -> pd.Series:
         """The common definition of all metrics, or "mixed". If one is unknown, the result is unknown."""
-        bases = pd.concat([self._series(metric, "basis") for metric in metrics], axis=1)
-        result = bases.iloc[:, 0].where(bases.nunique(axis=1) == 1, "mixed")
-        return result.mask((bases == "unknown").any(axis=1), "unknown")
+        first, *others = (self._series(metric, "basis") for metric in metrics)
+        result = first
+        for other in others:
+            other = other.reindex(first.index)
+            result = result.where(other.isna() | (other == result) | (result == "unknown"), "mixed")
+            result = result.mask(other == "unknown", "unknown")
+        return result
 
     def _series(self, metric: str, column: str) -> pd.Series:
         return self.data[self.data["metric"] == metric].set_index(_INDEX)[column]

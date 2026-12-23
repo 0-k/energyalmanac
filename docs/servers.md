@@ -53,6 +53,10 @@ curl -o germany.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generat
   up, and the label names both.
 - **Gaps are not zero.** A missing year is a gap in the line, and a missing bar says "no data".
 
+## Both on one address
+
+`energyalmanac api --mcp` serves the HTTP API and, at `/mcp`, the MCP server. It needs `energyalmanac[api,mcp]`.
+
 ## Automatic updates
 
 They are off by default. With `--update-days 30`, a server downloads data that is older than 30 days, when it
@@ -67,6 +71,8 @@ it used. Ember's file host asks crawlers to stay away, so choose a long interval
 month.
 
 ## Running remotely
+
+[hosting.md](hosting.md) has a container and a guide for Google Cloud Run.
 
 Use `--host 0.0.0.0` to accept connections from other machines. On the default address, the MCP server
 rejects requests that were made to a public host name, also through a proxy on the same machine.

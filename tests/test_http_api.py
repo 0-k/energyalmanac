@@ -56,3 +56,26 @@ def test_formats(both):
     assert table.headers["content-type"].startswith("text/csv")
     assert table.text.startswith("country,year,")
     assert client.get(url + "&format=pdf").status_code == 422
+
+
+def test_one_address_for_both_servers(both, monkeypatch):
+    """The HTTP API at the usual paths, and the MCP server at /mcp."""
+    app = http_api.FastAPI()
+    app.include_router(http_api.app.router)
+    monkeypatch.setattr(http_api, "app", app)
+    http_api.add_mcp("0.0.0.0")
+    request = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "get_statistics",
+            "arguments": {"country": "DEU", "metric": "demand", "year": 2024},
+        },
+    }
+    with TestClient(app) as both_servers:
+        assert both_servers.get("/options").json() == service.list_options()
+        response = both_servers.post(
+            "/mcp", json=request, headers={"Accept": "application/json, text/event-stream"}
+        )
+    assert "518.089" in response.text

@@ -359,8 +359,8 @@ energyalmanac/
 3. **IRENA permission:** ask, or stay with manual import.
 4. **Derived combustion CO2:** offer an estimate from generation, assumed efficiency and IPCC factors? If so, clearly labelled and not before v0.2.
 5. **Next emissions source** after v0.1, since only Ember is confirmed to give power-sector emissions so far.
-6. **Hosting: where?** Recommendation: a container platform that scales to zero, such as Google Cloud Run in an EU region. Start with a small limit on instances and only make the address public once it has run for a while.
-7. **Hosting: cost?** Recommendation: set a budget alert and a hard limit on instances. Cloud Run's free tier was 180,000 vCPU-seconds and 2 million requests per month for request-based billing when checked, which should cover early use. Check the current terms first.
+6. **Hosting: where?** Recommendation: a container platform that scales to zero, such as Google Cloud Run in an EU region. The container and the guide are ready (`hosting.md`). Start with a small limit on instances and only make the address public once it has run for a while.
+7. **Hosting: cost?** Early use should stay within Cloud Run's free tier. One instance that is busy all the time costs about $65 per month, plus data transfer, which has no limit. Recommendation: at most one instance and a budget alert. The calculation is in `hosting.md`.
 8. **Hosting: who operates it?** Someone has to update data, watch errors and pay. Recommendation: Martin, with a personal account and no uptime promise, until there are regular users.
 9. **Automatic updates.** Decided 2026-12-23: optional and off by default (`--update-days`). Still open for a hosted server: Ember's robots.txt disallows crawlers, so ask Ember before updating on a schedule.
 

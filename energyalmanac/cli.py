@@ -30,6 +30,7 @@ def main(arguments=None) -> int:
     mcp = commands.add_parser("mcp", help="run the MCP server, by default for one client over stdio")
     mcp.add_argument("--http", action="store_true", help="serve over HTTP at /mcp instead")
     api = commands.add_parser("api", help="run the HTTP API")
+    api.add_argument("--mcp", action="store_true", help="also serve the MCP server at /mcp")
     for server in (mcp, api):
         server.add_argument("--host", default="127.0.0.1", help="HTTP address (default: %(default)s)")
         server.add_argument("--port", type=int, default=8000, help="HTTP port (default: %(default)s)")
@@ -57,7 +58,7 @@ def main(arguments=None) -> int:
             from . import http_api
 
             _start_updates(options)
-            http_api.run(options.host, options.port)
+            http_api.run(options.host, options.port, options.mcp)
         else:
             from . import mcp_server
 
@@ -69,6 +70,7 @@ def main(arguments=None) -> int:
     except ModuleNotFoundError as error:
         if error.name not in {"fastapi", "matplotlib", "mcp", "mcp_types", "pydantic", "uvicorn"}:
             raise
-        print(f"This needs an extra: pip install 'energyalmanac[{options.command}]'", file=sys.stderr)
+        extra = "api,mcp" if options.command == "api" and options.mcp else options.command
+        print(f"This needs an extra: pip install 'energyalmanac[{extra}]'", file=sys.stderr)
         return 1
     return 0

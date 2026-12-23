@@ -40,7 +40,7 @@ def test_figures_match_embers_own_columns(ember, raw_dir, figure, column):
     raw = pd.read_csv(raw_dir / "release_generation_yearly_global.csv")
     raw = raw[["ISO 3 code", "Year", "Electricity source", column]]
     raw.columns = ["country", "year", "source_label", "expected"]
-    mapping = pd.read_csv("energyalmanac/data/mapping_ember.csv").query("file == 'global'")
+    mapping = schema.mapping("ember").query("file == 'global'")
     raw["technology"] = raw["source_label"].map(mapping.set_index("source_label")["code"])
     both = ea.get(metric=figure).merge(raw, on=["country", "year", "technology"]).dropna(subset="expected")
     assert len(both) > 90
