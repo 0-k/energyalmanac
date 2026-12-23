@@ -7,6 +7,7 @@ The tools are the functions in ``service``.
 import functools
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver import Image
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
@@ -22,16 +23,18 @@ def _add_tool(function, title: str) -> None:
     @functools.wraps(function)
     def tool(*args, **kwargs):
         try:
-            return function(*args, **kwargs)
+            answer = function(*args, **kwargs)
         except cache.CacheEmptyError as error:
             raise ToolError(
                 f"{error} The user has to do this, for example with: energyalmanac update"
             ) from error
         except (ValueError, TypeError) as error:
             raise ToolError(str(error)) from error
+        return Image(data=answer, format="png") if isinstance(answer, bytes) else answer
 
     annotations = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
-    server.tool(title=title, annotations=annotations)(tool)
+    # An answer can be JSON, CSV or an image, so there is no single output schema.
+    server.tool(title=title, annotations=annotations, structured_output=False)(tool)
 
 
 _add_tool(service.list_options, "List options")

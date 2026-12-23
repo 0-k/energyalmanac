@@ -46,3 +46,13 @@ def test_empty_cache(offline):
 def test_read_only():
     methods = {method for route in http_api.app.openapi()["paths"].values() for method in route}
     assert methods == {"get"}
+
+
+def test_formats(both):
+    url = "/statistics?country=DEU&metric=generation&year=2024"
+    image = client.get(url + "&format=chart")
+    assert image.headers["content-type"] == "image/png" and image.content.startswith(b"\x89PNG")
+    table = client.get(url + "&format=csv")
+    assert table.headers["content-type"].startswith("text/csv")
+    assert table.text.startswith("country,year,")
+    assert client.get(url + "&format=pdf").status_code == 422

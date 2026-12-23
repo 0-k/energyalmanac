@@ -8,7 +8,7 @@ from typing import Annotated, Optional
 
 import uvicorn
 from fastapi import FastAPI, Query
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from . import cache, service
 from ._version import __version__
@@ -30,6 +30,15 @@ def _no_data(request, error) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=503)
 
 
+def _respond(answer) -> Response:
+    if isinstance(answer, bytes):
+        return Response(answer, media_type="image/png")
+    if isinstance(answer, str):
+        headers = {"Content-Disposition": 'attachment; filename="energyalmanac.csv"'}
+        return Response(answer, media_type="text/csv", headers=headers)
+    return JSONResponse(answer)
+
+
 @app.get("/options", description=service.list_options.__doc__)
 def options(search: service.Search = None) -> dict:
     return service.list_options(search)
@@ -44,8 +53,9 @@ def statistics(
     source: Annotated[list[str], Query()] = ["ember"],
     unit: service.Unit = None,
     limit: service.Limit = 200,
-) -> dict:
-    return service.get_statistics(country, metric, technology, year, source, unit, limit)
+    format: service.Format = "json",
+) -> Response:
+    return _respond(service.get_statistics(country, metric, technology, year, source, unit, limit, format))
 
 
 @app.get("/compare", description=service.compare_sources.__doc__)
@@ -56,13 +66,14 @@ def compare(
     year: Annotated[Optional[list[int]], Query()] = None,
     source: Annotated[list[str], Query(description="Two or more sources")] = ["ember", "eia"],
     limit: service.Limit = 200,
-) -> dict:
-    return service.compare_sources(country, metric, technology, year, source, limit)
+    format: service.TableFormat = "json",
+) -> Response:
+    return _respond(service.compare_sources(country, metric, technology, year, source, limit, format))
 
 
 @app.get("/profile", description=service.country_profile.__doc__)
-def profile(country: str, year: int, source: str = "ember") -> dict:
-    return service.country_profile(country, year, source)
+def profile(country: str, year: int, source: str = "ember", format: service.TableFormat = "json") -> Response:
+    return _respond(service.country_profile(country, year, source, format))
 
 
 def run(host: str, port: int) -> None:

@@ -270,7 +270,8 @@ Quantity(1, "MWh", "coal").to("t", substance="CO2").value           # 0.34056, p
 | `compare_sources` | `/compare` | `compare` |
 | `country_profile` | `/profile` | `profile` |
 
-- Every response includes units, basis, release and attribution.
+- Every response includes units, basis, release and attribution, and cites energyalmanac as well as the source.
+- JSON is the default. CSV and a simple PNG chart for slides and reports are options, with the same citations.
 - Limit rows (default 200) and say when a result was cut.
 - Errors suggest valid values, so an assistant can correct itself.
 - Tools are read-only and never trigger downloads.
@@ -326,6 +327,7 @@ energyalmanac/
 │   ├── cache.py
 │   ├── cli.py
 │   ├── service.py         # answers of both servers
+│   ├── chart.py
 │   ├── mcp_server.py
 │   ├── http_api.py
 │   ├── sources/           # ember.py, eia.py, irena.py

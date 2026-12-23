@@ -47,7 +47,7 @@ def main(arguments=None) -> int:
             else:
                 mcp_server.run()
     except ModuleNotFoundError as error:
-        if error.name not in {"fastapi", "mcp", "mcp_types", "pydantic", "uvicorn"}:
+        if error.name not in {"fastapi", "matplotlib", "mcp", "mcp_types", "pydantic", "uvicorn"}:
             raise
         print(f"This needs an extra: pip install 'energyalmanac[{options.command}]'", file=sys.stderr)
         return 1
