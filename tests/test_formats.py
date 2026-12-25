@@ -14,18 +14,17 @@ GERMANY = {"country": "DEU", "metric": "generation", "year": 2024}
 def image_text(monkeypatch, **filters):
     """All text in a chart."""
     figures = []
-    texts = chart._texts
+    png = chart._png
 
-    def keep(figure, *args):
-        texts(figure, *args)
+    def keep(figure):
         figures.append(figure)
+        return png(figure)
 
-    monkeypatch.setattr(chart, "_texts", keep)
+    monkeypatch.setattr(chart, "_png", keep)
     assert service.get_statistics(**filters, format="chart").startswith(b"\x89PNG")
     (figure,) = figures
     (axes,) = figure.axes
-    names = [label.get_text() for label in axes.get_yticklabels()]
-    return "\n".join([text.get_text() for text in [*figure.texts, *axes.texts]] + names)
+    return "\n".join(text.get_text() for text in [*figure.texts, *axes.texts])
 
 
 def table(values, technology="solar", metric="generation"):
@@ -142,7 +141,8 @@ def test_provisional_years_are_marked(monkeypatch):
     axes_seen = []
     monkeypatch.setattr(chart, "_name_lines", lambda axes, table: axes_seen.append(axes))
     titles = []
-    monkeypatch.setattr(chart, "_write", lambda figure, title, subtitle, citation: titles.append(subtitle))
+    canvas = chart._canvas
+    monkeypatch.setattr(chart, "_canvas", lambda *texts: titles.append(texts[1]) or canvas(*texts))
     data = table({2023: 1.0, 2024: 2.0, 2025: 3.0})
     chart.draw(data, ["synthetic"], provisional={"ember": 2025})
     hollow = [line for line in axes_seen[0].lines if line.get_markerfacecolor() == "white"]
@@ -165,8 +165,38 @@ def test_labels_do_not_overlap():
         {name: [value] for name, value in zip("abcdef", (99, 99, 98, 50, 50, 0))}, index=[2024]
     )
     chart._name_lines(axes, ends)
-    heights = sorted(text.xyann[1] for text in axes.texts)
-    assert min(np.diff(heights)) > 6 and heights[-1] <= 100
+    heights = sorted({text.xyann[1] for text in axes.texts})  # name and value have the same
+    points = axes.get_position().height * chart._HEIGHT / 100
+    assert min(np.diff(heights)) * points > 12 and 0 <= heights[0] and heights[-1] <= 100
+
+
+def test_labels_stay_where_they_fit():
+    assert chart._spread(np.array([10.0, 50, 51, 90]), 5, 0, 100) == pytest.approx([10, 48, 53, 90])
+
+
+def test_only_dots_at_the_same_place_are_split():
+    assert chart._same_place(np.array([105.0, 98.6, 105.2]), 0.5) == [(98.6, [1]), (105.0, [0, 2])]
+    assert chart._same_place(np.array([95.3, np.nan, 96.2]), 0.5) == [(95.3, [0]), (96.2, [2])]
+
+
+@pytest.mark.parametrize("weight", ["normal", "bold"])
+def test_font_comes_with_the_package(weight):
+    font = chart.font_manager.FontProperties(family=chart._FONT, weight=weight)
+    path = chart.font_manager.findfont(font, fallback_to_default=False)
+    assert "energyalmanac" in path and "₂" in map(chr, chart.font_manager.get_font(path).get_charmap())
+
+
+@pytest.mark.parametrize("first, count", [(2024, 2), (2015, 11), (1985, 5), (1900, 8)])
+def test_years_of_the_axis(first, count):
+    years = chart._years(first, 2025)
+    assert (years[0], years[-1]) == (first, 2025) and count <= len(years) <= 17
+
+
+@pytest.mark.parametrize(
+    "values", [{2023: 0.0, 2024: 0.0}, {2023: -5.0, 2024: -3.0}, {2010: np.nan, 2024: 1, 2025: 2}]
+)
+def test_unusual_values_are_drawn(values):
+    assert chart.draw(table(values), ["synthetic"]).startswith(b"\x89PNG")
 
 
 @pytest.mark.parametrize(

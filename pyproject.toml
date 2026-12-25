@@ -9,8 +9,8 @@ authors = [{ name = "Martin Klein" }]
 description = "National electricity statistics from several public sources in one tidy schema, with definitions and provenance."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "MIT AND OFL-1.1"  # OFL-1.1 is for the font of the charts
+license-files = ["LICENSE", "energyalmanac/fonts/OFL.txt"]
 dependencies = [
   # Pinned to a commit until energyunits is on PyPI, which rejects direct Git dependencies.
   "energyunits @ git+https://github.com/0-k/energyunits@950313721b151175efe1cd91a21413370a086d86",
@@ -50,7 +50,7 @@ version = { attr = "energyalmanac._version.__version__" }
 include = ["energyalmanac*"]
 
 [tool.setuptools.package-data]
-energyalmanac = ["data/*.csv", "data/*.toml"]
+energyalmanac = ["data/*.csv", "data/*.toml", "fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

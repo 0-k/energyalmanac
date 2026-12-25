@@ -102,7 +102,7 @@ Format = Annotated[
     Literal["json", "csv", "chart"],
     Field(
         description="json, csv for a file in which every row has its citation, or chart for a "
-        "PNG image. A chart needs a single metric: several years give lines, one year gives bars"
+        "PNG image. A chart needs a single metric: several years give lines, one year gives bars or dots"
     ),
 ]
 LcoeTechnology = Annotated[
