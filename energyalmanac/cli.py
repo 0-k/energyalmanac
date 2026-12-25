@@ -7,11 +7,11 @@ from . import cache
 from ._version import __version__
 
 
-def _days(text: str) -> int:
-    days = int(text)
-    if days < 1:
+def _positive(text: str) -> int:
+    number = int(text)
+    if number < 1:
         raise ValueError
-    return days
+    return number
 
 
 def _start_updates(options) -> None:
@@ -36,9 +36,23 @@ def main(arguments=None) -> int:
         server.add_argument("--port", type=int, default=8000, help="HTTP port (default: %(default)s)")
         server.add_argument(
             "--update-days",
-            type=_days,
+            type=_positive,
             metavar="DAYS",
             help="download data that is older than this, at the start and while running (default: never)",
+        )
+        server.add_argument(
+            "--rate-limit",
+            type=_positive,
+            metavar="NUMBER",
+            help="HTTP requests per minute that one client may make (default: no limit)",
+        )
+        server.add_argument(
+            "--behind-proxy",
+            action="store_true",
+            help="use the client address that a proxy in a private network sends in X-Forwarded-For",
+        )
+        server.add_argument(
+            "--no-access-log", action="store_true", help="do not log HTTP requests, which have IP addresses"
         )
     options = parser.parse_args(arguments)
 
@@ -53,18 +67,23 @@ def main(arguments=None) -> int:
             parser.exit(2, f"{error}\n")
         return 0
 
+    network = {
+        "rate_limit": options.rate_limit,
+        "behind_proxy": options.behind_proxy,
+        "access_log": not options.no_access_log,
+    }
     try:
         if options.command == "api":
             from . import http_api
 
             _start_updates(options)
-            http_api.run(options.host, options.port, options.mcp)
+            http_api.run(options.host, options.port, options.mcp, **network)
         else:
             from . import mcp_server
 
             _start_updates(options)
             if options.http:
-                mcp_server.run_http(options.host, options.port)
+                mcp_server.run_http(options.host, options.port, **network)
             else:
                 mcp_server.run()
     except ModuleNotFoundError as error:
