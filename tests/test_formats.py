@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from energyalmanac import chart, service
+from energyalmanac import chart, schema, service
 from energyalmanac.figures import contributions
 
 GERMANY = {"country": "DEU", "metric": "generation", "year": 2024}
@@ -198,6 +198,44 @@ def test_years_of_the_axis(first, count):
 )
 def test_unusual_values_are_drawn(values):
     assert chart.draw(table(values), ["synthetic"]).startswith(b"\x89PNG")
+
+
+def eu_table(*years):
+    """Synthetic shares: 10% to 36%, and 40 points more in the second year."""
+    rows = [
+        table({year: 10.0 + number + 40 * later for later, year in enumerate(years)}, "low_carbon")
+        for number, _ in enumerate(schema.EU27)
+    ]
+    data = pd.concat([row.assign(country=code) for row, code in zip(rows, schema.EU27)], ignore_index=True)
+    return data.assign(metric="generation_share", unit="%", status="derived")
+
+
+@pytest.mark.parametrize("years", [(2025,), (2015, 2025)])
+def test_all_countries_of_the_eu_fit(monkeypatch, years):
+    figures = []
+    monkeypatch.setattr(chart, "_png", figures.append)
+    group = eu_table(*years).head(len(years)).assign(country="EU27")
+    chart.draw(pd.concat([eu_table(*years), group]), ["synthetic"])
+    axes = figures[0].axes[0]
+    names = {text.get_text(): text for text in axes.texts}
+    row_height = axes.get_position().height * chart._HEIGHT / 28
+    assert names["Sweden"].get_size() < row_height
+    assert names["EU27"].get_weight() == "bold" and names["Sweden"].get_weight() == "normal"
+    assert set(map(str, years)) <= set(names)
+    title, subtitle, *notes = (text.get_text() for text in figures[0].texts)
+    assert title == f"Low-carbon share of electricity generation, {' and '.join(map(str, years))}"
+    assert subtitle.startswith("Renewables and nuclear, % of the total, calculated")
+    assert any("EU27: all 27 countries together" in note for note in notes)
+
+
+def test_two_years_are_in_the_order_of_the_later_one(monkeypatch):
+    tables = []
+    monkeypatch.setattr(chart, "_dot_rows", lambda axes, table, **options: tables.append(table))
+    data = eu_table(2015, 2025)
+    data.loc[(data["country"] == "AUT") & (data["year"] == 2015), "value"] = 99.0
+    chart.draw(data, ["synthetic"])
+    assert list(tables[0]) == ["2015", "2025"]
+    assert tables[0].index[0] == "Austria" and tables[0].index[-1] == "Sweden"
 
 
 @pytest.mark.parametrize(

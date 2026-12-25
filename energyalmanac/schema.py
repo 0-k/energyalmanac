@@ -12,6 +12,12 @@ from ._version import __version__
 #: How to cite this package. The data has its own attribution, see :func:`source_info`.
 CITATION = f"energyalmanac {__version__}, https://github.com/0-k/energyalmanac"
 
+#: Members of the European Union since 2020.
+EU27 = tuple(
+    "AUT BEL BGR CYP CZE DEU DNK ESP EST FIN FRA GRC HRV HUN IRL ITA LTU LUX LVA MLT NLD POL PRT ROU SVK SVN "
+    "SWE".split()
+)
+
 DATA_DIR = Path(__file__).parent / "data"
 
 #: Demand and net imports only have the technology "total".

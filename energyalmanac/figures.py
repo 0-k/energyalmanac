@@ -54,6 +54,27 @@ def calculate(
     return complete.assign(source_label=complete["source_label"].mask(left_out, completeness.LABEL))
 
 
+def eu_shares(figure: str, data: pd.DataFrame, years: Optional[list], gaps: pd.DataFrame) -> pd.DataFrame:
+    """Shares of all EU countries together, with the country ``EU27``.
+
+    ``data`` holds the statistics of one source, with all technologies. Years in which a country has no total,
+    or an incomplete one, are left out, because the sum would be too small.
+    """
+    metric = _KINDS[figure][1]
+    rows = data[(data["metric"] == metric) & data["country"].isin(schema.EU27)]
+    rows = rows[rows["value"].notna() & ~completeness.matches(rows, gaps)]
+    totals = rows[rows["technology"] == "total"].groupby("year")["country"].nunique()
+    rows = rows[rows["year"].isin(totals.index[totals == len(schema.EU27)])]
+    keys = ["year", "metric", "technology", "unit", "source", "release"]
+    sums = rows.groupby(keys, as_index=False).agg(value=("value", "sum"), basis=("basis", _common))
+    sums = sums.assign(country="EU27", source_label="", status="derived")
+    return _calculate(figure, sums, None, years)
+
+
+def _common(bases: pd.Series) -> str:
+    return bases.iloc[0] if bases.nunique() == 1 else "mixed"
+
+
 def contributions(data: pd.DataFrame) -> pd.DataFrame:
     """What each technology adds to the change of a total between two years.
 

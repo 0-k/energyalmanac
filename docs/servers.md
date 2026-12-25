@@ -54,7 +54,10 @@ curl -o change.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generati
 - **CSV files are never cut.** More rows than `limit` give an error, because a file has no place for a note.
 - **Charts are PNG images** with 1920 x 1080 pixels, for a 16:9 slide. They need a single metric. Several years
   give up to 8 lines, and a single year gives bars, or dots next to a table to compare two or three
-  countries or sources.
+  countries or sources. There is room for 30 rows, and more than 20 are dots instead of bars. Exactly two years of
+  more than 8 countries give two dots for each country.
+- **Charts of a share for all 27 EU countries** have a row for the EU. energyalmanac calculates it from the sums of
+  all countries, so it is not the average of their shares.
 - **Waterfall charts** show how parts add up. With `/statistics`, they show which technologies explain the change in
   capacity, generation or emissions between two years. They need one country, one source and exactly two years, and
   always show all technologies. energyalmanac calculates the changes, and the chart says so. There is no chart if fuel
