@@ -6,11 +6,10 @@ that may not be redistributed.
 
 from typing import Annotated, Optional
 
-import uvicorn
 from fastapi import FastAPI, Query
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from . import cache, service
+from . import cache, service, web
 from ._version import __version__
 
 app = FastAPI(title="energyalmanac", version=__version__, description=service.INSTRUCTIONS)
@@ -30,6 +29,11 @@ def _no_data(request, error) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=503)
 
 
+@app.exception_handler(service.BusyError)
+def _busy(request, error) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=503, headers={"Retry-After": "10"})
+
+
 def _respond(answer) -> Response:
     if isinstance(answer, bytes):
         return Response(answer, media_type="image/png")
@@ -42,6 +46,14 @@ def _respond(answer) -> Response:
 @app.get("/", include_in_schema=False)
 def home() -> Response:
     return RedirectResponse("/docs")
+
+
+# Not in a worker thread, so that it also answers while all of them are busy.
+@app.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
+async def health() -> Response:
+    """Whether the server runs and has data, for monitoring. It has no rate limit."""
+    ready = bool(cache.releases("ember"))
+    return JSONResponse({"status": "ok" if ready else "no data"}, status_code=200 if ready else 503)
 
 
 @app.get("/options", description=service.list_options.__doc__)
@@ -103,8 +115,8 @@ def add_mcp(host: str) -> None:
     app.router.lifespan_context = lambda _: mcp_app.router.lifespan_context(mcp_app)
 
 
-def run(host: str, port: int, with_mcp: bool = False) -> None:
-    """Serve until interrupted."""
+def run(host: str, port: int, with_mcp: bool = False, **options) -> None:
+    """Serve until interrupted. The options are those of :func:`energyalmanac.web.serve`."""
     if with_mcp:
         add_mcp(host)
-    uvicorn.run(app, host=host, port=port)
+    web.serve(app, host, port, **options)

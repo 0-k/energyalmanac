@@ -39,9 +39,9 @@ def test_a_failed_update_does_not_count(downloads, monkeypatch):
 def test_servers_only_update_on_request(arguments, monkeypatch):
     calls = []
     monkeypatch.setattr(cache, "keep_updated", calls.append)
-    monkeypatch.setattr(http_api, "run", lambda *_: None)
+    monkeypatch.setattr(http_api, "run", lambda *_, **__: None)
     monkeypatch.setattr(mcp_server, "run", lambda: None)
-    monkeypatch.setattr(mcp_server, "run_http", lambda *_: None)
+    monkeypatch.setattr(mcp_server, "run_http", lambda *_, **__: None)
     cli.main(arguments)
     assert calls == []
     cli.main([*arguments, "--update-days", "30"])

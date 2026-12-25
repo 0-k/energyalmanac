@@ -11,7 +11,7 @@ is never inside.
 
 ```bash
 docker build -t energyalmanac .
-docker run --rm -p 8080:8080 energyalmanac
+docker run --rm --memory 1g --read-only --tmpfs /tmp --cap-drop ALL -p 127.0.0.1:8080:8080 energyalmanac
 curl "http://127.0.0.1:8080/statistics?country=DEU&metric=emission_intensity&technology=total&year=2024"
 ```
 
@@ -19,7 +19,7 @@ curl "http://127.0.0.1:8080/statistics?country=DEU&metric=emission_intensity&tec
 crawlers to stay away, so ask Ember before you automate this. A bad download fails the build, and the old version
 stays online.
 
-Measured on 2026-12-23 with 1 CPU and 1 GiB:
+Measured on 2026-12-23 with 1 CPU and 1 GiB. Memory is from 2026-12-25, after the [limits](servers.md#limits) were added:
 
 | | |
 |---|---|
@@ -27,8 +27,39 @@ Measured on 2026-12-23 with 1 CPU and 1 GiB:
 | Start | 2.6 s until the first answer |
 | Lookup, ranking or comparison for one year | below 0.4 s |
 | Chart | 0.7 s |
-| Memory | 330 MB at the start, at most 810 MB with 16 requests at once |
+| Memory | at most 510 MB, with 48 of the largest requests at once. 17 of them got an answer, and 31 were told that the server is busy |
 | Throughput | 8 requests per second, with one in six a chart |
+
+## At home, without a container
+
+On Debian 12 or 13, for devices in the same network:
+
+```bash
+sudo apt install -y git python3-venv
+python3 -m venv ~/almanac
+~/almanac/bin/pip install "energyalmanac[api,mcp] @ git+https://github.com/0-k/energyalmanac"
+~/almanac/bin/energyalmanac update
+hostname -I
+~/almanac/bin/energyalmanac api --mcp --host 0.0.0.0
+```
+
+Then open `http://ADDRESS:8000/docs` on another device, with the first address that `hostname -I` printed. Do not forward
+port 8000 in the router, because this is plain HTTP without a login.
+
+## On the public internet
+
+The container answers plain HTTP and has no login. Whatever the host, put a proxy with HTTPS in front of it. Cloud Run
+brings one. On your own server, for example with Caddy or nginx:
+
+- **Never open the port of the container itself.** Keep the `127.0.0.1:` in the command above. Otherwise clients can
+  avoid HTTPS and fake the address that the rate limit uses.
+- **The proxy has to add the client's address** to `X-Forwarded-For`. Caddy does this by default, nginx needs
+  `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+- **Watch `/health`.** It has status 200 if the server runs and has data.
+
+The container allows 120 requests per minute and client. Change it with `-e RATE_LIMIT=300`. Users of an assistant in the
+cloud can share the addresses of its provider, and then they share the limit too. The [other
+limits](servers.md#limits) do not depend on addresses. The container does not log requests, but the proxy may.
 
 ## Google Cloud Run
 
@@ -55,8 +86,8 @@ Before it is public:
    retention period is sensible.
 4. **Name a contact** for errors in the data.
 
-The servers have no login and no limit per user. If someone overuses the service, put a gateway with rate limits in
-front of it, or take it offline with `gcloud run services delete energyalmanac --region europe-west1`.
+If someone overuses the service in spite of the limits, take it offline with
+`gcloud run services delete energyalmanac --region europe-west1`.
 
 ## Cost estimate
 
