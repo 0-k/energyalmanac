@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from energyalmanac import chart, service
+from energyalmanac import chart, schema, service
 from energyalmanac.figures import contributions
 
 GERMANY = {"country": "DEU", "metric": "generation", "year": 2024}
@@ -200,24 +200,42 @@ def test_unusual_values_are_drawn(values):
     assert chart.draw(table(values), ["synthetic"]).startswith(b"\x89PNG")
 
 
-def test_one_bar_for_each_country_of_the_eu(monkeypatch):
-    codes = """AUT BEL BGR CYP CZE DEU DNK ESP EST FIN FRA GRC HRV HUN
-    IRL ITA LTU LUX LVA MLT NLD POL PRT ROU SVK SVN SWE""".split()
+def eu_table(*years):
+    """Synthetic shares: 10% to 36%, and 40 points more in the second year."""
     rows = [
-        table({2025: 10.0 + number}, "low_carbon", "generation_share").assign(country=code)
-        for number, code in enumerate(codes)
+        table({year: 10.0 + number + 40 * later for later, year in enumerate(years)}, "low_carbon")
+        for number, _ in enumerate(schema.EU27)
     ]
-    label = "Calculated: technology / total"
-    data = pd.concat(rows, ignore_index=True).assign(status="derived", source_label=label)
+    data = pd.concat([row.assign(country=code) for row, code in zip(rows, schema.EU27)], ignore_index=True)
+    return data.assign(metric="generation_share", unit="%", status="derived")
+
+
+@pytest.mark.parametrize("years", [(2025,), (2015, 2025)])
+def test_all_countries_of_the_eu_fit(monkeypatch, years):
     figures = []
     monkeypatch.setattr(chart, "_png", figures.append)
-    chart.draw(data, ["synthetic"])
+    group = eu_table(*years).head(len(years)).assign(country="EU27")
+    chart.draw(pd.concat([eu_table(*years), group]), ["synthetic"])
     axes = figures[0].axes[0]
-    row_height = axes.get_position().height * chart._HEIGHT / 27
-    names = [text for text in axes.texts if text.get_text() in ("Sweden", "Austria")]
-    assert len(axes.patches) == 27 and len(names) == 2
-    assert all(text.get_size() < row_height for text in names)
-    assert "renewables and nuclear / total" in figures[0].texts[1].get_text()
+    names = {text.get_text(): text for text in axes.texts}
+    row_height = axes.get_position().height * chart._HEIGHT / 28
+    assert names["Sweden"].get_size() < row_height
+    assert names["EU27"].get_weight() == "bold" and names["Sweden"].get_weight() == "normal"
+    assert set(map(str, years)) <= set(names)
+    title, subtitle, *notes = (text.get_text() for text in figures[0].texts)
+    assert title == f"Low-carbon share of electricity generation, {' and '.join(map(str, years))}"
+    assert subtitle.startswith("Renewables and nuclear, % of the total, calculated")
+    assert any("EU27: all 27 countries together" in note for note in notes)
+
+
+def test_two_years_are_in_the_order_of_the_later_one(monkeypatch):
+    tables = []
+    monkeypatch.setattr(chart, "_dot_rows", lambda axes, table, **options: tables.append(table))
+    data = eu_table(2015, 2025)
+    data.loc[(data["country"] == "AUT") & (data["year"] == 2015), "value"] = 99.0
+    chart.draw(data, ["synthetic"])
+    assert list(tables[0]) == ["2015", "2025"]
+    assert tables[0].index[0] == "Austria" and tables[0].index[-1] == "Sweden"
 
 
 @pytest.mark.parametrize(

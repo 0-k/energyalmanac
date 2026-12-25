@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 import energyalmanac as ea
-from energyalmanac import chart, figures, schema, service
+from energyalmanac import chart, completeness, figures, schema, service
 
 
 def value(metric, country="DEU", technology="total", year=2024, **filters):
@@ -206,3 +206,23 @@ def test_default_technologies_of_charts():
     assert chart.default_technologies("import_share") == ["total"]
     assert chart.default_technologies(["generation_share"]) == figures.MAIN_TECHNOLOGIES
     assert len(chart.default_technologies("capacity_factor")) == 7
+
+
+def test_share_of_the_eu_is_weighted_and_needs_all_countries():
+    # One large country with only solar, and 26 small ones with only gas.
+    rows = []
+    for number, code in enumerate(schema.EU27):
+        size, main, other = (74.0, "renewables", "fossil") if number == 0 else (1.0, "fossil", "renewables")
+        for technology, value in (("total", size), (main, size), (other, 0.0)):
+            rows.append(
+                (code, 2024, "generation", technology, value, "TWh", "ember", "test", "", "net", "unknown")
+            )
+    data = pd.DataFrame(rows, columns=schema.COLUMNS)
+    none = pd.DataFrame(columns=completeness.COLUMNS)
+
+    shares = figures.eu_shares("generation_share", data, [2024], none).set_index("technology")["value"]
+    assert shares["low_carbon"] == pytest.approx(74) and shares["fossil"] == pytest.approx(26)
+
+    assert figures.eu_shares("generation_share", data[data["country"] != "MLT"], [2024], none).empty
+    gap = pd.DataFrame([("MLT", 2024, "generation", "total", ("gas",))], columns=completeness.COLUMNS)
+    assert figures.eu_shares("generation_share", data, [2024], gap).empty

@@ -1,7 +1,8 @@
 """Simple charts of statistics as PNG images, sized for a 16:9 slide.
 
-Several years give lines. A single year gives bars, or dots next to a small table to compare two or three
-series. A waterfall shows how parts add up to a change or a total. Unit, definition, source and release are
+Several years give lines, but two years of many countries give two dots for each. A single year
+gives bars, or dots next to a small table for many rows, or to compare two or three series. A
+waterfall shows how parts add up to a change or a total. Unit, definition, source and release are
 part of the image, so that they stay with it when copied.
 
 The style follows charts of The Economist and the principles of Edward Tufte: names next to the data
@@ -26,9 +27,9 @@ from .costs import PARTS
 from .figures import MAIN_TECHNOLOGIES, contributions
 
 MAX_LINES = 8
-MAX_CATEGORIES = 20
-#: A single series has one short row for each value, which is enough for all countries of the EU.
-MAX_BARS = 30
+MAX_CATEGORIES = 30
+#: More bars than this are heavy to look at, so they become dots.
+MAX_BARS = 20
 MAX_SERIES_PER_CATEGORY = 3
 
 #: A server draws one chart at a time. Many at once would not be faster, but need much more memory.
@@ -40,6 +41,12 @@ _TITLES = {
     "emissions": "Power-sector emissions",
     "demand": "Electricity demand",
     "net_imports": "Net electricity imports",
+}
+#: What a share is a share of, for the title of a chart with a single technology.
+_SHARES = {
+    "capacity_share": "installed capacity",
+    "generation_share": "electricity generation",
+    "emissions_share": "power-sector emissions",
 }
 #: Shorter than in technologies.csv, to fit next to a line or bar.
 _SHORT = {"coal_total": "Coal"}
@@ -74,6 +81,12 @@ _TEXT_COLORS = ["#0f5c8e", "#b83a26", "#0e7268", "#8a5f00", "#744789", "#48701f"
 #: Rises and falls in a waterfall. Not green and red, because a fall can be good or bad.
 _RISE, _FALL = 0, 1
 _INK, _SECONDARY, _GRID = "#1a1a1a", "#5c6066", "#d9dcdf"
+#: Behind the row of a group of countries.
+_BAND = "#eceff1"
+#: The earlier and the later of two years.
+_YEAR_COLORS = ["#8fa3b0", "#0f5c8e"]
+_YEAR_TEXT_COLORS = ["#5c6f7c", "#0f5c8e"]
+_GROUPS = {"EU27": "EU27"}
 
 _PART_LABELS = {
     "investment": "Investment",
@@ -127,10 +140,15 @@ def _draw(data: pd.DataFrame, citation: list) -> bytes:
     # Years without any value before or after the data would only be empty space.
     known = data.loc[data["value"].notna(), "year"]
     data = data[data["year"].between(known.min(), known.max())]
-    lines = data["year"].nunique() > 1
+    others = [name for name in ("country", "technology", "source") if data[name].nunique() > 1]
+    # Two years of many countries would be a tangle of lines, so they become two dots in each row.
+    two_years = (
+        data["year"].nunique() == 2 and others == ["country"] and data["country"].nunique() > MAX_LINES
+    )
+    lines = data["year"].nunique() > 1 and not two_years
     all_main = set(data["technology"]) == set(MAIN_TECHNOLOGIES)
     data = data.assign(
-        country=data["country"].map(_labels(schema.countries(), "country", "name")),
+        country=data["country"].map(_labels(schema.countries(), "country", "name") | _GROUPS),
         technology=data["technology"].map(_labels(schema.technologies(), "code", "label") | _SHORT),
         source=data["source"].map(lambda name: _SOURCES.get(name, name.upper())),
     )
@@ -138,7 +156,19 @@ def _draw(data: pd.DataFrame, citation: list) -> bytes:
         data = _fold_smallest(data)
     varying = [name for name in ("country", "technology", "source") if data[name].nunique() > 1]
 
-    figure, axes = _canvas(*_texts(data), citation)
+    notes = []
+    if "EU27" in set(data["country"]):
+        notes.append("EU27: all 27 countries together, so large producers count for more.")
+    if data["metric"].iloc[0] in _SHARES and data["technology"].nunique() == 1:
+        if set(data["basis"].dropna()) - {"mixed"}:
+            notes.append(f"Definition: {_basis(data['basis'].dropna().unique())}.")
+        else:
+            notes.append("Definitions such as gross or net vary by country or fuel.")
+    citation = [*filter(None, [" ".join(notes)]), *citation]
+    figure, axes = _canvas(*_texts(data, two_years), citation)
+    if two_years:
+        varying.append("year")
+        data = data.sort_values("year", kind="stable").astype({"year": str})
     (_lines if lines else _compare)(axes, data, varying)
     return _png(figure)
 
@@ -460,7 +490,7 @@ def _spread(values, gap: float, low: float, high: float) -> list:
 
 
 def _compare(axes, data: pd.DataFrame, varying: list) -> None:
-    """Bars for a single series, dots for two or three."""
+    """Bars for a few values of a single series, otherwise dots."""
     if len(varying) > 2:
         raise ValueError(
             "A chart of one year can compare two of country, technology and source, not all three"
@@ -468,31 +498,39 @@ def _compare(axes, data: pd.DataFrame, varying: list) -> None:
     # The dimension with fewer values becomes the colour.
     varying = sorted(varying, key=lambda name: data[name].nunique())
     category, series = varying[-1], varying[0] if len(varying) == 2 else None
-    names = list(dict.fromkeys(data[series])) if series else [""]
-    table = data.assign(name=data[series] if series else "").pivot(
+    dots = series is not None or data[category].nunique() > MAX_BARS
+    if dots and series is None:
+        data, series = data.assign(year=data["year"].astype(str)), "year"
+    names = list(dict.fromkeys(data[series])) if dots else [""]
+    table = data.assign(name=data[series] if dots else "").pivot(
         index=category, columns="name", values="value"
     )
     table = table[names]
-    most = MAX_CATEGORIES if series else MAX_BARS
-    if len(table) > most or len(names) > MAX_SERIES_PER_CATEGORY:
+    if len(table) > MAX_CATEGORIES or len(names) > MAX_SERIES_PER_CATEGORY:
         raise ValueError(
-            f"The chart would have {len(table)} x {len(names)} values, but at most {most} x "
-            f"{MAX_SERIES_PER_CATEGORY if series else 1} are readable. "
-            "Choose fewer countries, technologies or sources"
+            f"The chart would have {len(table)} x {len(names)} values, but at most {MAX_CATEGORIES} x "
+            f"{MAX_SERIES_PER_CATEGORY} are readable. Choose fewer countries, technologies or sources"
         )
-    table = table.loc[table.max(axis=1).sort_values(na_position="first").index]
+    # Two years are in the order of the later one.
+    order = table.iloc[:, -1] if series == "year" else table.max(axis=1)
+    table = table.loc[order.sort_values(na_position="first").index]
 
     # Few rows stay together at the top instead of filling the image.
     left, bottom, right, top = _edges(axes)
-    top += 0 if series else 14
+    top += 0 if dots else 14
     bottom = max(bottom, top - 30 * len(table))
     start = left + max(_text_width(name, _LABEL) for name in table.index) + 12
     _place(axes, start, bottom, right, top)
     axes.set_ylim(-0.5, len(table) - 0.5)
     size = _row_text_size(axes, len(table))
     for row, name in enumerate(table.index):
-        _annotate(axes, name, (0, row), (left - start, 0), axes.get_yaxis_transform(), size=size, color=_INK)
-    (_dot_rows if series else _bar_rows)(axes, table)
+        style = {"size": size, "color": _INK, "weight": "bold" if name in _GROUPS.values() else "normal"}
+        _annotate(axes, name, (0, row), (left - start, 0), axes.get_yaxis_transform(), **style)
+    if dots:
+        percent = data["unit"].iloc[0] == "%"
+        _dot_rows(axes, table, by_year=series == "year", percent=percent, left_edge=left)
+    else:
+        _bar_rows(axes, table)
     axes.axvline(0, color=_INK, linewidth=1, zorder=1.5, clip_on=False)
 
 
@@ -514,9 +552,20 @@ def _bar_rows(axes, table: pd.DataFrame) -> None:
     axes.set_xlim(low, high + 0.09 * (high - low) or 1)
 
 
-def _dot_rows(axes, table: pd.DataFrame) -> None:
+def _dot_rows(axes, table: pd.DataFrame, by_year=False, percent=False, left_edge=0.0) -> None:
     """Dots on a common scale, and a table with the values. Its header names the colours."""
-    texts = table.map(lambda value: "no data" if pd.isna(value) else _number(value))
+    whole = percent and len(table) > MAX_BARS
+
+    def text_of(value) -> str:
+        if pd.isna(value):
+            return "no data"
+        return f"{value:.0f}".replace("-", "−") if whole and abs(value) >= 1 else _number(value)
+
+    colors, text_colors = _COLORS, _TEXT_COLORS
+    if by_year:
+        colors, text_colors = _YEAR_COLORS[-table.shape[1] :], _YEAR_TEXT_COLORS[-table.shape[1] :]
+    row_size = _row_text_size(axes, len(table))
+    texts = table.map(text_of)
     headers = {name: f"● {name}" for name in table}
     widths = [
         max(
@@ -537,21 +586,40 @@ def _dot_rows(axes, table: pd.DataFrame) -> None:
     for tick in ticks:
         _annotate(axes, _number(tick), (tick, last), (0, 5), ha="center", va="baseline")
     row_height, per_point = (top - bottom) / len(table), (high - low) / (edge - left)
-    axes.hlines(range(len(table)), table.min(axis=1), table.max(axis=1), color=_GRID, linewidth=4)
+    for row, name in enumerate(table.index):
+        if name in _GROUPS.values():
+            # From the name to the last value.
+            width = edge - left
+            ends = ((left_edge - left - 4) / width, (right - left + 4) / width)
+            band = {"color": _BAND, "linewidth": 0, "zorder": 0, "clip_on": False}
+            axes.fill_between(ends, row - 0.5, row + 0.5, transform=across, **band)
+    if table.shape[1] == 1:
+        # A thin line leads from the name to the dot.
+        axes.hlines(range(len(table)), 0, table.iloc[:, 0], color=colors[0], linewidth=0.8, alpha=0.3)
+    else:
+        axes.hlines(
+            range(len(table)),
+            table.min(axis=1),
+            table.max(axis=1),
+            color=_GRID,
+            linewidth=min(4, 0.25 * row_height),
+        )
     size = min(8.5, 0.55 * row_height)
     for row, values in enumerate(table.to_numpy()):
         for value, numbers in _same_place(values, per_point):
-            _split_dot(axes, value, row, [_COLORS[number] for number in numbers], size)
+            _split_dot(axes, value, row, [colors[number] for number in numbers], size)
     x = 12
     for number, (name, width) in enumerate(zip(table, widths)):
         x += 18 + width
-        header = {"size": _LABEL, "weight": "bold", "color": _TEXT_COLORS[number], "va": "baseline"}
+        header = {"size": _LABEL, "weight": "bold", "color": text_colors[number], "va": "baseline"}
         _annotate(axes, name, (1, last), (x, 5), across, ha="right", **header)
         start = x - _text_width(headers[name], _LABEL, "bold")
-        _annotate(axes, "●", (1, last), (start, 5), across, **header | {"color": _COLORS[number]})
+        _annotate(axes, "●", (1, last), (start, 5), across, **header | {"color": colors[number]})
         for row, text in enumerate(texts[name]):
             color = _SECONDARY if text == "no data" else _INK
-            _annotate(axes, text, (1, row), (x, 0), across, ha="right", size=_LABEL, color=color)
+            weight = "bold" if table.index[row] in _GROUPS.values() else "normal"
+            style = {"ha": "right", "size": row_size, "color": color, "weight": weight}
+            _annotate(axes, text, (1, row), (x, 0), across, **style)
 
 
 def _same_place(values, distance: float) -> list:
@@ -587,17 +655,19 @@ def _annotate(axes, text: str, point: tuple, offset: tuple, coordinates="data", 
     )
 
 
-def _texts(data: pd.DataFrame) -> tuple:
+def _texts(data: pd.DataFrame, two_years: bool = False) -> tuple:
     """Title and subtitle."""
     titles = _TITLES | _labels(schema.figures(), "figure", "label")
-    title = titles[data["metric"].iloc[0]]
+    metric = data["metric"].iloc[0]
+    whole = _SHARES.get(metric) if data["technology"].nunique() == 1 else None
+    title = f"{data['technology'].iloc[0]} share of {whole}" if whole else titles[metric]
     if data["country"].nunique() == 1:
         title += f" in {_in_sentence(data['country'].iloc[0])}"
-    if data["technology"].nunique() == 1 and data["technology"].iloc[0] != "Total":
+    if not whole and data["technology"].nunique() == 1 and data["technology"].iloc[0] != "Total":
         title += f": {data['technology'].iloc[0].lower()}"
     drawn = data[data["value"].notna()]
     first, last = drawn["year"].min(), drawn["year"].max()
-    title += f", {first}" if first == last else f", {first}–{last}"
+    title += f", {first}" if first == last else f", {first} and {last}" if two_years else f", {first}–{last}"
     bases = {source: _basis(rows["basis"].unique()) for source, rows in data.groupby("source", sort=False)}
     if len(set(bases.values())) == 1:
         basis = next(iter(bases.values()))
@@ -606,10 +676,11 @@ def _texts(data: pd.DataFrame) -> tuple:
     if (data["status"] == "derived").all():
         # The label has the formula. Upper case only at its start.
         label = drawn["source_label"].iloc[0]
-        if set(data["technology"]) == {"Low-carbon"}:
-            label = label.replace("technology", "renewables and nuclear")
         basis = f"{label.lower()}; {basis}"
     subtitle = f"{data['unit'].iloc[0]} ({basis})".strip()
+    if whole:
+        low_carbon = data["technology"].iloc[0] == "Low-carbon"
+        subtitle = f"{'Renewables and nuclear, ' if low_carbon else ''}% of the total, calculated"
     provisional = sorted(drawn.loc[drawn["provisional"], "year"].unique())
     if provisional:
         subtitle += f", {' and '.join(map(str, provisional))} provisional"

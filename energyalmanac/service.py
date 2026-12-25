@@ -16,7 +16,7 @@ from typing import Annotated, Literal, Optional, Union
 import pandas as pd
 from pydantic import Field
 
-from . import cache, comparison, costs, query, schema
+from . import cache, comparison, costs, figures, query, schema
 
 INSTRUCTIONS = """\
 National electricity statistics by country, technology and year: capacity (GW), generation (TWh),
@@ -102,7 +102,8 @@ Format = Annotated[
     Literal["json", "csv", "chart", "waterfall", "changes"],
     Field(
         description="json, csv for a file in which every row has its citation, or a PNG image. A chart needs "
-        "a single metric: several years give lines, one year gives bars or dots. A waterfall shows which "
+        "a single metric: several years give lines, one year gives bars or dots, "
+        "and two years of many countries give two dots for each. A waterfall shows which "
         "technologies explain the change between two years. It needs one country, one of capacity, "
         "generation or emissions, exactly two years and no technology. The format changes is a waterfall "
         "without the bars of the two totals, for changes that are small next to them, such as in one year"
@@ -236,6 +237,7 @@ def get_statistics(
     )
     if format == "chart":
         lines = [*filter(None, [data.attrs.get("incomplete_short")]), *_citation(names)]
+        data = _with_eu(data, names)
         return chart.draw(data, lines, provisional={name: _latest_year(name) for name in names})
     if format == "csv":
         return _csv(data, names, limit)
@@ -317,6 +319,25 @@ def get_lcoe(
     return _response(data.drop(columns=["source", "release"]), [costs.SOURCE], limit)
 
 
+def _with_eu(data: pd.DataFrame, sources: list) -> pd.DataFrame:
+    """Add the share of the EU to a chart of one share for all its countries."""
+    metrics, technologies = data["metric"].unique(), data["technology"].unique()
+    if (
+        set(data["country"]) != set(schema.EU27)
+        or len(metrics) != 1
+        or metrics[0] not in ("capacity_share", "generation_share", "emissions_share")
+        or len(technologies) != 1
+    ):
+        return data
+    years = sorted(set(data["year"]))
+    tables = [
+        figures.eu_shares(metrics[0], cache.read(name), years, cache.read_incomplete(name))
+        for name in sources
+    ]
+    together = pd.concat(tables)
+    return pd.concat([data, together[together["technology"].isin(technologies)]], ignore_index=True)
+
+
 def _draw_change(country, metric, technology, year, sources: list, unit, top, with_totals: bool) -> bytes:
     """Waterfall chart of the change between two years."""
     single = [None if value is None else set(query.as_list(value)) for value in (country, metric, sources)]
@@ -355,8 +376,8 @@ def _suits_totals(country, metric, year, sources: list) -> bool:
     # An unknown source gets its error message from the lookup.
     if not all(cache.releases(name) and _has_totals(name) for name in sources):
         return False
-    figures = schema.figures()
-    per_technology = set(figures.loc[figures["chart"] != "total", "figure"])
+    known = schema.figures()
+    per_technology = set(known.loc[known["chart"] != "total", "figure"])
     return metric is None or not per_technology & set(query.as_list(metric))
 
 
@@ -382,11 +403,11 @@ def _check_allowed(sources: list) -> None:
 
 def _check_figures(country, metric, sources: list) -> None:
     """Figures are calculated for all years of a country, so many at once need much memory."""
-    figures = set(schema.figures()["figure"]).intersection(query.as_list(metric))
+    calculated = set(schema.figures()["figure"]).intersection(query.as_list(metric))
     countries = len(schema.countries()) if country is None else len(query.as_list(country))
-    if len(figures) * countries * len(sources) > MAX_FIGURE_COUNTRIES:
+    if len(calculated) * countries * len(sources) > MAX_FIGURE_COUNTRIES:
         raise ValueError(
-            f"{len(figures)} calculated figures for {countries} countries and {len(sources)} sources "
+            f"{len(calculated)} calculated figures for {countries} countries and {len(sources)} sources "
             "are too many at once. "
             "Choose fewer figures, countries or sources"
         )
