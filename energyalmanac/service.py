@@ -25,6 +25,7 @@ emissions per kWh, capacity factors, shares and growth rates.
 - "basis" is the definition of a value, for example net or gross. "mixed" means that it varies, and
   "unknown" that the source does not say.
 - null means that a source reports no value. It is not zero.
+- If a "note" says that fuel data is incomplete, tell the user. Never use such a total for a trend.
 - Technologies form a tree with aggregates and their parts, so never add up all rows.
 - The "reasons" of a comparison are possible causes, not proven ones. If two sources share an upstream
   source, their agreement is not independent confirmation.
@@ -154,11 +155,11 @@ def get_statistics(
 
         if technology is None:
             technology = chart.default_technologies(metric)
-    data = query.get(
+    data = query.lookup(
         country=country, metric=metric, technology=technology, year=year, source=names, unit=unit, top=top
     )
     if format == "chart":
-        return chart.draw(data, _citation(names))
+        return chart.draw(data, [*filter(None, [data.attrs.get("incomplete_short")]), *_citation(names)])
     if format == "csv":
         return _csv(data, names, limit)
     return _response(data.drop(columns="release"), names, limit)
@@ -245,10 +246,15 @@ def _response(data: pd.DataFrame, sources: list, limit: int) -> dict:
         "row_count": len(data),
         "rows": _records(data.head(limit)),
     }
+    notes = []
     if len(data) > limit:
-        response["note"] = f"Cut to the first {limit} of {len(data)} rows. Use more filters to see the rest."
+        notes.append(f"Cut to the first {limit} of {len(data)} rows. Use more filters to see the rest.")
     elif data.empty:
-        response["note"] = data.attrs.get("note", "No data for this combination of filters.")
+        notes.append(data.attrs.get("note", "No data for this combination of filters."))
+    if "incomplete" in data.attrs:
+        notes.append(data.attrs["incomplete"])
+    if notes:
+        response["note"] = " ".join(notes)
     return response
 
 

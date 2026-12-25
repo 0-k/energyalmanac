@@ -306,7 +306,8 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
         title += f" in {data['country'].iloc[0]}"
     if data["technology"].nunique() == 1 and data["technology"].iloc[0] != "Total":
         title += f": {data['technology'].iloc[0].lower()}"
-    first, last = data["year"].min(), data["year"].max()
+    drawn = data[data["value"].notna()]
+    first, last = drawn["year"].min(), drawn["year"].max()
     title += f", {first}" if first == last else f", {first}–{last}"
     bases = {source: _basis(rows["basis"].unique()) for source, rows in data.groupby("source", sort=False)}
     if len(set(bases.values())) == 1:
@@ -315,7 +316,8 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
         basis = ", ".join(f"{source}: {text}" for source, text in bases.items())
     if (data["status"] == "derived").all():
         # The label has the formula. Upper case only at its start.
-        basis = f"{data['source_label'].iloc[0].lower()}; {basis}"
+        label = drawn["source_label"].iloc[0]
+        basis = f"{label.lower()}; {basis}"
     _write(figure, title, f"{data['unit'].iloc[0]} ({basis})".strip(), citation)
 
 
