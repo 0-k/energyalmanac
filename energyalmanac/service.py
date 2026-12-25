@@ -41,6 +41,11 @@ emissions per kWh, capacity factors, shares and growth rates.
 
 MAX_ROWS = 1000
 
+TOTAL_ONLY = (
+    "Only totals, because several countries and years were requested without a technology. "
+    "For a breakdown, name technologies, or request a single country or year."
+)
+
 allow_restricted = False
 
 # The types also describe the parameters to assistants and in the documentation of the HTTP API.
@@ -53,7 +58,13 @@ Metric = Annotated[
         "emission_intensity, capacity_factor or generation_share. All are in the options"
     ),
 ]
-Technology = Annotated[Codes, Field(description="Technology code or codes from the options, such as solar")]
+Technology = Annotated[
+    Codes,
+    Field(
+        description="Technology code or codes from the options, such as solar. If omitted, several countries "
+        "over several years give only the total, except in CSV files. Otherwise all technologies"
+    ),
+]
 Year = Annotated[
     Union[int, list[int], None], Field(description="Year or years, such as 2024. All years if omitted")
 ]
@@ -150,6 +161,10 @@ def get_statistics(
     else:
         names = query.as_list(source)
     _check_allowed(names)
+    # A CSV file has no place for the note, so it keeps all technologies.
+    total_only = technology is None and format != "csv" and _suits_totals(country, metric, year, names)
+    if total_only:
+        technology = "total"
     if format == "chart":
         from . import chart  # slow to import, and only needed here
 
@@ -159,10 +174,14 @@ def get_statistics(
         country=country, metric=metric, technology=technology, year=year, source=names, unit=unit, top=top
     )
     if format == "chart":
-        return chart.draw(data, [*filter(None, [data.attrs.get("incomplete_short")]), *_citation(names)])
+        lines = [*filter(None, [data.attrs.get("incomplete_short")]), *_citation(names)]
+        return chart.draw(data, lines, provisional={name: _latest_year(name) for name in names})
     if format == "csv":
         return _csv(data, names, limit)
-    return _response(data.drop(columns="release"), names, limit)
+    response = _response(data.drop(columns="release"), names, limit)
+    if total_only:
+        response["note"] = " ".join(filter(None, [TOTAL_ONLY, response.get("note")]))
+    return response
 
 
 def compare_sources(
@@ -226,6 +245,32 @@ def get_lcoe(
     if format == "csv":
         return _csv(data, [costs.SOURCE], limit)
     return _response(data.drop(columns=["source", "release"]), [costs.SOURCE], limit)
+
+
+def _suits_totals(country, metric, year, sources: list) -> bool:
+    """Whether a request without a technology is a comparison of countries over time.
+
+    All technologies would be too many rows or lines. Shares and utilisation need the technologies.
+    """
+    if country is None or len(set(query.as_list(country))) < 2:
+        return False
+    if year is not None and len(set(query.as_list(year))) < 2:
+        return False
+    # An unknown source gets its error message from the lookup.
+    if not all(cache.releases(name) and _has_totals(name) for name in sources):
+        return False
+    figures = schema.figures()
+    per_technology = set(figures.loc[figures["chart"] != "total", "figure"])
+    return metric is None or not per_technology & set(query.as_list(metric))
+
+
+def _has_totals(source: str) -> bool:
+    return bool((cache.read(source)["technology"] == "total").any())
+
+
+def _latest_year(source: str) -> int:
+    """The last year of a source, which is provisional."""
+    return int(cache.read(source)["year"].max())
 
 
 def _is_allowed(source: str) -> bool:
