@@ -200,6 +200,26 @@ def test_unusual_values_are_drawn(values):
     assert chart.draw(table(values), ["synthetic"]).startswith(b"\x89PNG")
 
 
+def test_one_bar_for_each_country_of_the_eu(monkeypatch):
+    codes = """AUT BEL BGR CYP CZE DEU DNK ESP EST FIN FRA GRC HRV HUN
+    IRL ITA LTU LUX LVA MLT NLD POL PRT ROU SVK SVN SWE""".split()
+    rows = [
+        table({2025: 10.0 + number}, "low_carbon", "generation_share").assign(country=code)
+        for number, code in enumerate(codes)
+    ]
+    label = "Calculated: technology / total"
+    data = pd.concat(rows, ignore_index=True).assign(status="derived", source_label=label)
+    figures = []
+    monkeypatch.setattr(chart, "_png", figures.append)
+    chart.draw(data, ["synthetic"])
+    axes = figures[0].axes[0]
+    row_height = axes.get_position().height * chart._HEIGHT / 27
+    names = [text for text in axes.texts if text.get_text() in ("Sweden", "Austria")]
+    assert len(axes.patches) == 27 and len(names) == 2
+    assert all(text.get_size() < row_height for text in names)
+    assert "renewables and nuclear / total" in figures[0].texts[1].get_text()
+
+
 @pytest.mark.parametrize(
     "filters, message",
     [

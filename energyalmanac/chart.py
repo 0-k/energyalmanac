@@ -27,6 +27,8 @@ from .figures import MAIN_TECHNOLOGIES, contributions
 
 MAX_LINES = 8
 MAX_CATEGORIES = 20
+#: A single series has one short row for each value, which is enough for all countries of the EU.
+MAX_BARS = 30
 MAX_SERIES_PER_CATEGORY = 3
 
 #: A server draws one chart at a time. Many at once would not be faster, but need much more memory.
@@ -471,10 +473,12 @@ def _compare(axes, data: pd.DataFrame, varying: list) -> None:
         index=category, columns="name", values="value"
     )
     table = table[names]
-    if len(table) > MAX_CATEGORIES or len(names) > MAX_SERIES_PER_CATEGORY:
+    most = MAX_CATEGORIES if series else MAX_BARS
+    if len(table) > most or len(names) > MAX_SERIES_PER_CATEGORY:
         raise ValueError(
-            f"The chart would have {len(table)} x {len(names)} values, but at most {MAX_CATEGORIES} x "
-            f"{MAX_SERIES_PER_CATEGORY} are readable. Choose fewer countries, technologies or sources"
+            f"The chart would have {len(table)} x {len(names)} values, but at most {most} x "
+            f"{MAX_SERIES_PER_CATEGORY if series else 1} are readable. "
+            "Choose fewer countries, technologies or sources"
         )
     table = table.loc[table.max(axis=1).sort_values(na_position="first").index]
 
@@ -485,21 +489,27 @@ def _compare(axes, data: pd.DataFrame, varying: list) -> None:
     start = left + max(_text_width(name, _LABEL) for name in table.index) + 12
     _place(axes, start, bottom, right, top)
     axes.set_ylim(-0.5, len(table) - 0.5)
+    size = _row_text_size(axes, len(table))
     for row, name in enumerate(table.index):
-        _annotate(
-            axes, name, (0, row), (left - start, 0), axes.get_yaxis_transform(), size=_LABEL, color=_INK
-        )
+        _annotate(axes, name, (0, row), (left - start, 0), axes.get_yaxis_transform(), size=size, color=_INK)
     (_dot_rows if series else _bar_rows)(axes, table)
     axes.axvline(0, color=_INK, linewidth=1, zorder=1.5, clip_on=False)
+
+
+def _row_text_size(axes, count: int) -> float:
+    """Smaller text for many rows, so that they do not touch."""
+    _, bottom, _, top = _edges(axes)
+    return min(_LABEL, 0.85 * (top - bottom) / count)
 
 
 def _bar_rows(axes, table: pd.DataFrame) -> None:
     # Every bar has its value, so a scale would only repeat them.
     values = table.iloc[:, 0]
+    size = _row_text_size(axes, len(values))
     axes.barh(range(len(values)), values.fillna(0), height=0.62, color=_COLORS[0])
     for row, value in enumerate(values):
         text, color = ("no data", _SECONDARY) if pd.isna(value) else (_number(value), _INK)
-        _annotate(axes, text, (max(np.nan_to_num(value), 0), row), (6, 0), size=_LABEL, color=color)
+        _annotate(axes, text, (max(np.nan_to_num(value), 0), row), (6, 0), size=size, color=color)
     low, high = min(0, values.min()), max(0, values.max())
     axes.set_xlim(low, high + 0.09 * (high - low) or 1)
 
@@ -596,6 +606,8 @@ def _texts(data: pd.DataFrame) -> tuple:
     if (data["status"] == "derived").all():
         # The label has the formula. Upper case only at its start.
         label = drawn["source_label"].iloc[0]
+        if set(data["technology"]) == {"Low-carbon"}:
+            label = label.replace("technology", "renewables and nuclear")
         basis = f"{label.lower()}; {basis}"
     subtitle = f"{data['unit'].iloc[0]} ({basis})".strip()
     provisional = sorted(drawn.loc[drawn["provisional"], "year"].unique())
