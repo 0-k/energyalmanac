@@ -6,7 +6,9 @@ per kWh and capacity factors. All values share one tidy schema, and every
 row names its source, release and definition.
 
 You can use it from Python, through an [MCP server for AI assistants](#use-with-an-ai-assistant) or through an
-[HTTP API](#http-api).
+[HTTP API](#http-api). Charts carry their unit, source and release:
+
+![Line chart of electricity generation in Germany by technology](https://raw.githubusercontent.com/0-k/energyalmanac/master/docs/example_chart.png)
 
 **Status:** early development. The sources are [Ember](https://ember-energy.org/) and the
 [U.S. Energy Information Administration](https://www.eia.gov/international/) (EIA). Files that you export
@@ -156,10 +158,11 @@ Then add the server to your assistant. Many clients use this format:
 }
 ```
 
-Answers are JSON by default. You can also ask for a CSV file or a chart, such as "make a chart of electricity
-generation in Germany since 2015":
+Answers are JSON by default. You can also ask for a CSV file or a chart, such as "make a chart of emissions per
+kWh in Germany, France, Poland and Spain since 2016". This is the server's answer to such a request, shown in the
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector), a test client without an AI model:
 
-![Line chart of electricity generation in Germany by technology](https://raw.githubusercontent.com/0-k/energyalmanac/master/docs/example_chart.png)
+![MCP Inspector with the tools of energyalmanac, a request and the chart that the server returned](https://raw.githubusercontent.com/0-k/energyalmanac/master/docs/mcp_inspector.png)
 
 If the client does not find the command, use its full path. The server is read-only and never downloads
 anything, unless you start it with `--update-days 30` to refresh data that is older than 30 days.
