@@ -41,6 +41,22 @@ _TITLES = {
 }
 #: Shorter than in technologies.csv, to fit next to a line or bar.
 _SHORT = {"coal_total": "Coal"}
+#: Countries that need "the" in a sentence, besides all "Islands".
+_WITH_ARTICLE = {
+    "Bahamas",
+    "Central African Republic",
+    "Comoros",
+    "Congo",
+    "Congo (DRC)",
+    "Dominican Republic",
+    "Gambia",
+    "Maldives",
+    "Netherlands",
+    "Seychelles",
+    "United Arab Emirates",
+    "United Kingdom",
+    "United States",
+}
 _SOURCES = {"ember": "Ember"}
 _BASES = {
     "combustion_co2": "combustion CO₂",
@@ -156,7 +172,7 @@ def draw_change(data: pd.DataFrame, citation: list, provisional: Optional[int] =
     totals = data[data["technology"] == "total"].set_index("year")["value"]
     title = _TITLES[data["metric"].iloc[0]]
     country = _labels(schema.countries(), "country", "name")[data["country"].iloc[0]]
-    title = f"Change in {title[0].lower()}{title[1:]} in {country}, {first}–{last}"
+    title = f"Change in {title[0].lower()}{title[1:]} in {_in_sentence(country)}, {first}–{last}"
     basis = _basis(data.loc[data["technology"].isin(["total", *parts.index]), "basis"].unique())
     subtitle = f"{data['unit'].iloc[0]} ({basis}), changes calculated by energyalmanac"
     if provisional in (first, last):
@@ -193,7 +209,7 @@ def _lcoe_texts(data: pd.DataFrame) -> tuple:
     storage = data["measure"].iloc[0] == "lcos"
     title = "Levelised cost of storage" if storage else "Levelised cost of electricity"
     if data["country"].nunique() == 1:
-        title += f" in {data['country'].iloc[0]}"
+        title += f" in {_in_sentence(data['country'].iloc[0])}"
     if data["technology"].nunique() == 1:
         title += f": {data['technology'].iloc[0]}"
     subtitle = f"USD/MWh, {data['discount_rate'].iloc[0]:.0%} real discount rate"
@@ -279,6 +295,12 @@ def _fold_smallest(data: pd.DataFrame) -> pd.DataFrame:
 
 def _labels(table: pd.DataFrame, code: str, label: str) -> dict:
     return table.set_index(code)[label].to_dict()
+
+
+def _in_sentence(country: str) -> str:
+    """The name of a country as it follows "in"."""
+    name = country.removeprefix("The ").removesuffix(" (the)")
+    return f"the {name}" if name != country or name in _WITH_ARTICLE or "Islands" in name else name
 
 
 def _number(value: float) -> str:
@@ -552,7 +574,7 @@ def _texts(data: pd.DataFrame) -> tuple:
     titles = _TITLES | _labels(schema.figures(), "figure", "label")
     title = titles[data["metric"].iloc[0]]
     if data["country"].nunique() == 1:
-        title += f" in {data['country'].iloc[0]}"
+        title += f" in {_in_sentence(data['country'].iloc[0])}"
     if data["technology"].nunique() == 1 and data["technology"].iloc[0] != "Total":
         title += f": {data['technology'].iloc[0].lower()}"
     drawn = data[data["value"].notna()]

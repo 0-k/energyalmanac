@@ -284,3 +284,16 @@ def test_waterfall_refuses_incomplete_totals(monkeypatch):
     monkeypatch.setattr(service.query, "lookup", incomplete)
     with pytest.raises(ValueError, match="incomplete for DEU 2020"):
         service.get_statistics(**CHANGE, format="waterfall")
+
+
+def test_countries_in_a_title():
+    names = set(chart.schema.countries()["name"])
+    assert chart._WITH_ARTICLE <= names
+    expected = {
+        "United States": "the United States",
+        "The Philippines": "the Philippines",
+        "Cook Islands (the)": "the Cook Islands",
+        "Solomon Islands": "the Solomon Islands",
+        "Germany": "Germany",
+    }
+    assert {name: chart._in_sentence(name) for name in expected} == expected
