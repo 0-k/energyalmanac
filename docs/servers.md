@@ -43,6 +43,7 @@ please keep both citations when you use a result.
 | `csv` | statistics, compare, profile, LCOE | column `citation` in every row |
 | `chart` | statistics, LCOE | at the bottom of the image |
 | `waterfall` | statistics, LCOE | at the bottom of the image |
+| `changes` | statistics | at the bottom of the image |
 
 ```bash
 curl -o germany.csv "http://127.0.0.1:8000/statistics?country=DEU&year=2024&format=csv"
@@ -58,7 +59,8 @@ curl -o change.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generati
   capacity, generation or emissions between two years. They need one country, one source and exactly two years, and
   always show all technologies. energyalmanac calculates the changes, and the chart says so. There is no chart if fuel
   data is incomplete or the technologies do not add up to the total. If a source does not split fossil fuels, they
-  are one step. With `/lcoe`, they show the cost parts of a single plant.
+  are one step. The format `changes` leaves out the bars of the two totals and names them below the title, so that
+  small changes stay readable. With `/lcoe`, they show the cost parts of a single plant.
 - **Several countries over several years** give only the total of each country if you name no technology, in JSON
   and charts. The `note` says so. For a breakdown, name technologies, or request a single country or year. Shares,
   capacity factors and similar figures, and CSV files, keep all technologies.

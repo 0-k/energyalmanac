@@ -41,6 +41,22 @@ _TITLES = {
 }
 #: Shorter than in technologies.csv, to fit next to a line or bar.
 _SHORT = {"coal_total": "Coal"}
+#: Countries that need "the" in a sentence, besides all "Islands".
+_WITH_ARTICLE = {
+    "Bahamas",
+    "Central African Republic",
+    "Comoros",
+    "Congo",
+    "Congo (DRC)",
+    "Dominican Republic",
+    "Gambia",
+    "Maldives",
+    "Netherlands",
+    "Seychelles",
+    "United Arab Emirates",
+    "United Kingdom",
+    "United States",
+}
 _SOURCES = {"ember": "Ember"}
 _BASES = {
     "combustion_co2": "combustion CO₂",
@@ -144,11 +160,14 @@ def draw_lcoe(data: pd.DataFrame, citation: list) -> bytes:
         return _png(figure)
 
 
-def draw_change(data: pd.DataFrame, citation: list, provisional: Optional[int] = None) -> bytes:
+def draw_change(
+    data: pd.DataFrame, citation: list, provisional: Optional[int] = None, with_totals: bool = True
+) -> bytes:
     """PNG of a waterfall from the total of one year to that of another, with the change by technology.
 
     ``data`` is a table as for :func:`energyalmanac.figures.contributions`. ``provisional`` is the provisional
-    year of the source, whose bar is hollow.
+    year of the source, whose bar is hollow. Without totals, the bars start at zero change and the totals are
+    only named below the title, which suits changes that are small next to them.
     """
     parts = contributions(data)
     first, last = parts.columns[:2]
@@ -156,15 +175,20 @@ def draw_change(data: pd.DataFrame, citation: list, provisional: Optional[int] =
     totals = data[data["technology"] == "total"].set_index("year")["value"]
     title = _TITLES[data["metric"].iloc[0]]
     country = _labels(schema.countries(), "country", "name")[data["country"].iloc[0]]
-    title = f"Change in {title[0].lower()}{title[1:]} in {country}, {first}–{last}"
+    title = f"Change in {title[0].lower()}{title[1:]} in {_in_sentence(country)}, {first}–{last}"
     basis = _basis(data.loc[data["technology"].isin(["total", *parts.index]), "basis"].unique())
     subtitle = f"{data['unit'].iloc[0]} ({basis}), changes calculated by energyalmanac"
     if provisional in (first, last):
         subtitle += f", {provisional} provisional"
+    ends = [(str(year), totals[year], year == provisional) for year in (first, last)]
+    if not with_totals:
+        decimals = _decimals(totals.max())
+        texts = [f"{totals[year]:,.{decimals}f} in {year}" for year in (first, last)]
+        subtitle += f". Total: {texts[0]}, {texts[1]}"
+        ends = [("Total change", totals[last] - totals[first], provisional in (first, last))]
     with _DRAWING, style.context(_STYLE):
         figure, axes = _canvas(title, subtitle, citation)
-        ends = [(str(year), totals[year], year == provisional) for year in (first, last)]
-        _waterfall(axes, ends, parts["change"].rename(labels))
+        _waterfall(axes, ends, parts["change"].rename(labels), signed=not with_totals)
         return _png(figure)
 
 
@@ -193,7 +217,7 @@ def _lcoe_texts(data: pd.DataFrame) -> tuple:
     storage = data["measure"].iloc[0] == "lcos"
     title = "Levelised cost of storage" if storage else "Levelised cost of electricity"
     if data["country"].nunique() == 1:
-        title += f" in {data['country'].iloc[0]}"
+        title += f" in {_in_sentence(data['country'].iloc[0])}"
     if data["technology"].nunique() == 1:
         title += f": {data['technology'].iloc[0]}"
     subtitle = f"USD/MWh, {data['discount_rate'].iloc[0]:.0%} real discount rate"
@@ -279,6 +303,12 @@ def _fold_smallest(data: pd.DataFrame) -> pd.DataFrame:
 
 def _labels(table: pd.DataFrame, code: str, label: str) -> dict:
     return table.set_index(code)[label].to_dict()
+
+
+def _in_sentence(country: str) -> str:
+    """The name of a country as it follows "in"."""
+    name = country.removeprefix("The ").removesuffix(" (the)")
+    return f"the {name}" if name != country or name in _WITH_ARTICLE or "Islands" in name else name
 
 
 def _number(value: float) -> str:
@@ -552,7 +582,7 @@ def _texts(data: pd.DataFrame) -> tuple:
     titles = _TITLES | _labels(schema.figures(), "figure", "label")
     title = titles[data["metric"].iloc[0]]
     if data["country"].nunique() == 1:
-        title += f" in {data['country'].iloc[0]}"
+        title += f" in {_in_sentence(data['country'].iloc[0])}"
     if data["technology"].nunique() == 1 and data["technology"].iloc[0] != "Total":
         title += f": {data['technology'].iloc[0].lower()}"
     drawn = data[data["value"].notna()]
@@ -578,11 +608,17 @@ def _basis(codes) -> str:
     return _BASES["mixed"] if len(codes) > 1 else _BASES.get(codes[0], codes[0])
 
 
-def _waterfall(axes, ends: list, steps: pd.Series) -> None:
+def _decimals(largest: float) -> int:
+    """The same decimals for all numbers of a waterfall, so that a reader can add them up."""
+    return 0 if largest >= 1000 else 1 if largest >= 10 else 2
+
+
+def _waterfall(axes, ends: list, steps: pd.Series, signed: bool = False) -> None:
     """Totals as grey bars, and between them each step from the level that the one before has reached.
 
     ``ends`` has the name and value of the last total, or of the first and the last one, and whether it is
-    provisional. The scale starts at zero, so that the steps can be compared with the totals.
+    provisional. The scale includes zero, so that the steps can be compared with the totals. ``signed`` is for
+    a total that is itself a change.
     """
     left, bottom, right, top = _edges(axes)
     count = len(ends) + len(steps)
@@ -600,18 +636,20 @@ def _waterfall(axes, ends: list, steps: pd.Series) -> None:
     highest = max(*levels, *totals)
     axes.set_xlim(-0.5, count - 0.5)
     axes.set_ylim(min(0, *levels), highest)
-    # The same decimals everywhere, so that a reader can add the numbers up.
-    decimals = 0 if highest >= 1000 else 1 if highest >= 10 else 2
+    decimals = _decimals(max(highest, -min(levels)))
 
     def label(position, height, text, color) -> None:
-        _annotate(
-            axes, text, (position, height), (0, 4), ha="center", va="baseline", size=_LABEL, color=color
-        )
+        options = {"ha": "center", "va": "baseline", "size": _LABEL, "color": color}
+        if signed and height < 0:
+            # The zero line can be at the same height, and would cross the number out.
+            options["bbox"] = {"facecolor": "white", "edgecolor": "none", "pad": 0.5}
+        _annotate(axes, text, (position, height), (0, 4), **options)
 
     for position, (_, value, provisional) in zip([0, count - 1][-len(ends) :], ends):
         fill = {"facecolor": "white" if provisional else _SECONDARY, "edgecolor": _SECONDARY}
         axes.bar(position, value, width=thickness, linewidth=1.6, clip_on=False, **fill)
-        label(position, value, f"{value:,.{decimals}f}", _INK)
+        text = f"{value:{'+' if signed else ''},.{decimals}f}".replace("-", "−")
+        label(position, max(value, 0), text, _INK)
     offset = len(ends) - 1
     for number, change in enumerate(steps):
         start, end = levels[number], levels[number + 1]
