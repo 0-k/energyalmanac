@@ -14,6 +14,9 @@ from mcp_types import ToolAnnotations
 from . import cache, service
 from ._version import __version__
 
+#: Bytes of one request. The longest useful list of countries needs about 2,000.
+MAX_REQUEST_SIZE = 64 * 1024
+
 server = MCPServer("energyalmanac", version=__version__, instructions=service.INSTRUCTIONS)
 
 
@@ -28,7 +31,7 @@ def _add_tool(function, title: str) -> None:
             raise ToolError(
                 f"{error} The user has to do this, for example with: energyalmanac update"
             ) from error
-        except (ValueError, TypeError) as error:
+        except (ValueError, TypeError, service.BusyError) as error:
             raise ToolError(str(error)) from error
         return Image(data=answer, format="png") if isinstance(answer, bytes) else answer
 
@@ -53,9 +56,16 @@ def run() -> None:
 def http_app(host: str):
     """ASGI application with the server at ``/mcp``."""
     # Without sessions, the server can be restarted or run in several copies.
-    return server.streamable_http_app(host=host, stateless_http=True, json_response=True)
+    return server.streamable_http_app(
+        host=host, stateless_http=True, json_response=True, max_request_body_size=MAX_REQUEST_SIZE
+    )
 
 
-def run_http(host: str, port: int) -> None:
-    """Serve any number of clients at ``/mcp``, only with sources that may be redistributed."""
-    server.run("streamable-http", host=host, port=port, stateless_http=True, json_response=True)
+def run_http(host: str, port: int, **options) -> None:
+    """Serve any number of clients at ``/mcp``, only with sources that may be redistributed.
+
+    The options are those of :func:`energyalmanac.web.serve`.
+    """
+    from . import web  # not needed over stdio
+
+    web.serve(http_app(host), host, port, **options)

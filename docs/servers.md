@@ -29,8 +29,8 @@ curl "http://127.0.0.1:8000/lcoe?country=DEU&technology=gas"
 ```
 
 Every answer has `rows`, `row_count` and `sources` with release and attribution. If rows were cut, `note` says
-so. Errors are JSON with a `detail` that suggests valid values: status 400 or 422 for a wrong request, and 503
-if the cache is empty.
+so. Errors are JSON with a `detail` that suggests valid values: status 400 or 422 for a wrong request, 429 for too
+many requests, and 503 if the cache is empty or the server is busy.
 
 ## Formats
 
@@ -84,10 +84,33 @@ month.
 Use `--host 0.0.0.0` to accept connections from other machines. On the default address, the MCP server
 rejects requests that were made to a public host name, also through a proxy on the same machine.
 
-- **No login and no rate limit.** The data is public, but anyone who reaches the server can use it. HTTPS and
-  limits belong into the proxy or platform in front of it.
+- **No login.** The data is public, but anyone who reaches the server can use it. HTTPS belongs into the proxy or
+  platform in front of it.
+- **Limits** that always apply are in [the next section](#limits). A rate limit is optional.
 - **IRENA data is never served over HTTP**, because its terms bar redistribution. This also applies to
   `127.0.0.1`.
 - **Assistants in the cloud need a public HTTPS address.** This includes Claude's custom connectors, which also
   work in [Claude for PowerPoint](https://claude.com/docs/office-agents/connectors-and-skills).
 - **New data** appears after `energyalmanac update` on the server, without a restart.
+
+| Option | Effect |
+|---|---|
+| `--rate-limit 120` | At most 120 requests per minute from one client, then status 429 |
+| `--behind-proxy` | Take the client's address from the `X-Forwarded-For` header, if a proxy in a private network sent it. Without this, all clients behind a proxy share one rate limit |
+| `--no-access-log` | Do not log requests. The log has IP addresses |
+
+`/health` answers with status 200 if the server has data. It is for monitoring and has no rate limit.
+
+## Limits
+
+They keep one request, or many at once, from blocking the server or filling its memory.
+
+| Limit | Value |
+|---|---|
+| Rows of an answer | 1,000 |
+| Values of one filter | 300 different ones, each up to 100 characters |
+| Size of a comparison | 2,000 country-years, such as all countries for one year or one country for all years |
+| Calculated figures | 1,500 figures times countries times sources, such as 6 for all countries from one source |
+| Calculations at the same time | 1. Others wait up to 10 seconds, and then get status 503 |
+| Open connections | 100 |
+| Size of an MCP request | 64 KiB |

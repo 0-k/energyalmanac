@@ -8,7 +8,9 @@ Sources that may not be redistributed are left out, because a server can be open
 that only its own user can reach may set ``allow_restricted`` to include them.
 """
 
+import functools
 import json
+import threading
 from typing import Annotated, Literal, Optional, Union
 
 import pandas as pd
@@ -40,6 +42,16 @@ emissions per kWh, capacity factors, shares and growth rates.
 """
 
 MAX_ROWS = 1000
+
+#: Limits for one request, far above what an answer with MAX_ROWS rows can use.
+MAX_VALUES = 300
+MAX_TEXT = 100
+MAX_COUNTRY_YEARS = 2000
+MAX_FIGURE_COUNTRIES = 1500
+
+#: Every calculation needs memory for its tables, and several at once would not be faster.
+MAX_WAIT_SECONDS = 10
+_calculating = threading.Lock()
 
 TOTAL_ONLY = (
     "Only totals, because several countries and years were requested without a technology. "
@@ -109,6 +121,45 @@ Search = Annotated[
 ]
 
 
+class BusyError(RuntimeError):
+    """Too many calculations at once. The same request can work a little later."""
+
+
+def _limited(function):
+    """Check the size of the arguments, and let only one calculation run at a time."""
+
+    @functools.wraps(function)
+    def limited(*args, **kwargs):
+        args = [_distinct(value) for value in args]
+        kwargs = {name: _distinct(value) for name, value in kwargs.items()}
+        if not _calculating.acquire(timeout=MAX_WAIT_SECONDS):
+            raise BusyError("The server is busy. Try again in a few seconds")
+        try:
+            return function(*args, **kwargs)
+        finally:
+            _calculating.release()
+
+    return limited
+
+
+def _distinct(value):
+    """An argument without repeated values, or an error if it is too large to be meant seriously."""
+    if not isinstance(value, (list, tuple)):
+        _check_text(value)
+        return value
+    for item in value:
+        _check_text(item)
+    distinct = list(dict.fromkeys(value))
+    if len(distinct) > MAX_VALUES:
+        raise ValueError(f"A filter can have at most {MAX_VALUES} values, but got {len(distinct)}")
+    return distinct
+
+
+def _check_text(value) -> None:
+    if isinstance(value, str) and len(value) > MAX_TEXT:
+        raise ValueError(f"A value can have at most {MAX_TEXT} characters, but got {value[:20]!r}...")
+
+
 def list_options(search: Search = None) -> dict:
     """List valid countries, technologies, metrics and sources, with the years each source covers."""
     countries = schema.countries()
@@ -141,6 +192,7 @@ def list_options(search: Search = None) -> dict:
     }
 
 
+@_limited
 def get_statistics(
     country: Country = None,
     metric: Metric = None,
@@ -161,6 +213,7 @@ def get_statistics(
     else:
         names = query.as_list(source)
     _check_allowed(names)
+    _check_figures(country, metric, names)
     # A CSV file has no place for the note, so it keeps all technologies.
     total_only = technology is None and format != "csv" and _suits_totals(country, metric, year, names)
     if total_only:
@@ -184,6 +237,7 @@ def get_statistics(
     return response
 
 
+@_limited
 def compare_sources(
     country: Country = None,
     metric: Metric = None,
@@ -199,6 +253,8 @@ def compare_sources(
     difference is value_b - value_a, and relative_difference is relative to value_a.
     """
     _check_allowed(sources)
+    if len(sources) > 1:
+        _check_comparison(country, year, sources)
     data = comparison.compare(
         country=country, metric=metric, year=year, technology=technology, sources=sources
     )
@@ -211,6 +267,7 @@ def compare_sources(
     return response
 
 
+@_limited
 def country_profile(
     country: Annotated[str, Field(description="ISO 3166-1 alpha-3 code, such as DEU")],
     year: int,
@@ -225,6 +282,7 @@ def country_profile(
     return _response(data.drop(columns=["source", "release"]), [source], MAX_ROWS)
 
 
+@_limited
 def get_lcoe(
     country: Country = None,
     technology: LcoeTechnology = None,
@@ -282,6 +340,34 @@ def _check_allowed(sources: list) -> None:
     for name in sources:
         if not _is_allowed(name):
             raise ValueError(f"This server does not offer {name!r}, because its terms bar redistribution")
+
+
+def _check_figures(country, metric, sources: list) -> None:
+    """Figures are calculated for all years of a country, so many at once need much memory."""
+    figures = set(schema.figures()["figure"]).intersection(query.as_list(metric))
+    countries = len(schema.countries()) if country is None else len(query.as_list(country))
+    if len(figures) * countries * len(sources) > MAX_FIGURE_COUNTRIES:
+        raise ValueError(
+            f"{len(figures)} calculated figures for {countries} countries and {len(sources)} sources "
+            "are too many at once. "
+            "Choose fewer figures, countries or sources"
+        )
+
+
+def _check_comparison(country, year, sources: list) -> None:
+    """Every row of a comparison is explained one by one, which takes long for all countries and years."""
+    query.check_known(sources, schema.source_info().set_index("source")["name"].to_dict(), "source")
+    tables = [cache.read(name) for name in sources]
+    if country is None:
+        countries = max(table["country"].nunique() for table in tables)
+    else:
+        countries = len(query.as_list(country))
+    years = max(table["year"].nunique() for table in tables) if year is None else len(query.as_list(year))
+    if countries * years > MAX_COUNTRY_YEARS:
+        raise ValueError(
+            f"A comparison of {countries} countries and {years} years is too large. "
+            "Choose a year, or fewer countries"
+        )
 
 
 def _response(data: pd.DataFrame, sources: list, limit: int) -> dict:
