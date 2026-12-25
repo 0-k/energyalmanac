@@ -228,6 +228,16 @@ def test_all_countries_of_the_eu_fit(monkeypatch, years):
     assert any("EU27: all 27 countries together" in note for note in notes)
 
 
+def test_many_shares_are_whole_numbers(monkeypatch):
+    figures = []
+    monkeypatch.setattr(chart, "_png", figures.append)
+    data = eu_table(2000, 2025)
+    data.loc[data["year"] == 2000, "value"] = [0.0, 0.12, *[30.4] * 25]
+    chart.draw(data, ["synthetic"])
+    texts = [text.get_text() for text in figures[0].axes[0].texts]
+    assert "<1" in texts and texts.count("30") == 25 and "0.12" not in texts
+
+
 def test_two_years_are_in_the_order_of_the_later_one(monkeypatch):
     tables = []
     monkeypatch.setattr(chart, "_dot_rows", lambda axes, table, **options: tables.append(table))

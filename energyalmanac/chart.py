@@ -559,6 +559,8 @@ def _dot_rows(axes, table: pd.DataFrame, by_year=False, percent=False, left_edge
     def text_of(value) -> str:
         if pd.isna(value):
             return "no data"
+        if whole and 0 < value < 1:
+            return "<1"
         return f"{value:.0f}".replace("-", "−") if whole and abs(value) >= 1 else _number(value)
 
     colors, text_colors = _COLORS, _TEXT_COLORS
