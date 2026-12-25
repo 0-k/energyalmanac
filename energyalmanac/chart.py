@@ -9,14 +9,15 @@ instead of a legend, light grid lines, no frame, and nothing that is not needed 
 """
 
 import io
+import pathlib
 import threading
-from pathlib import Path
 from typing import Optional
 
 import numpy as np
 import pandas as pd
 from matplotlib import font_manager, style
 from matplotlib.figure import Figure
+from matplotlib.path import Path
 from matplotlib.textpath import TextPath
 from matplotlib.ticker import MaxNLocator
 
@@ -71,7 +72,7 @@ _TITLE, _SUBTITLE, _LABEL, _SCALE, _SOURCE = 17, 11, 10, 9, 8
 
 # The font is part of the package, so that charts look the same on every computer.
 _FONT = "IBM Plex Sans"
-for _file in sorted((Path(__file__).parent / "fonts").glob("*.ttf")):
+for _file in sorted((pathlib.Path(__file__).parent / "fonts").glob("*.ttf")):
     font_manager.fontManager.addfont(_file)
 # The default style, because the settings of the computer could change anything else.
 _STYLE = ["default", {"font.family": [_FONT, "DejaVu Sans"]}]
@@ -497,24 +498,12 @@ def _dot_rows(axes, table: pd.DataFrame) -> None:
         _annotate(axes, _number(tick), (tick, last), (0, 5), ha="center", va="baseline")
     row_height, per_point = (top - bottom) / len(table), (high - low) / (edge - left)
     axes.hlines(range(len(table)), table.min(axis=1), table.max(axis=1), color=_GRID, linewidth=4)
+    size = min(8.5, 0.55 * row_height)
+    for row, values in enumerate(table.to_numpy()):
+        for value, numbers in _same_place(values, per_point):
+            _split_dot(axes, value, row, [_COLORS[number] for number in numbers], size)
     x = 12
     for number, (name, width) in enumerate(zip(table, widths)):
-        values = table[name]
-        # Dots that would hide each other move apart.
-        close = [(abs(table.iloc[row] - value) < 5 * per_point).sum() > 1 for row, value in enumerate(values)]
-        shift = np.where(close, ((len(widths) - 1) / 2 - number) * min(5 / row_height, 0.28), 0)
-        axes.plot(
-            values,
-            np.arange(len(values)) + shift,
-            color=_COLORS[number],
-            linestyle="none",
-            marker="o",
-            markersize=min(7, 0.5 * row_height),
-            markeredgecolor="white",
-            markeredgewidth=0.8,
-            clip_on=False,
-            zorder=3,
-        )
         x += 18 + width
         header = {"size": _LABEL, "weight": "bold", "color": _TEXT_COLORS[number], "va": "baseline"}
         _annotate(axes, name, (1, last), (x, 5), across, ha="right", **header)
@@ -523,6 +512,31 @@ def _dot_rows(axes, table: pd.DataFrame) -> None:
         for row, text in enumerate(texts[name]):
             color = _SECONDARY if text == "no data" else _INK
             _annotate(axes, text, (1, row), (x, 0), across, ha="right", size=_LABEL, color=color)
+
+
+def _same_place(values, distance: float) -> list:
+    """Values with the positions of the series that have them. Values within the distance are one value."""
+    places = []
+    for number in np.argsort(values, kind="stable"):
+        if np.isnan(values[number]):
+            continue
+        if places and values[number] - places[-1][0] < distance:
+            places[-1][1].append(int(number))
+        else:
+            places.append((values[number], [int(number)]))
+    return [(value, sorted(numbers)) for value, numbers in places]
+
+
+def _split_dot(axes, x: float, y: float, colors: list, size: float) -> None:
+    """Dot with a part for every series, because dots at the same place would hide each other."""
+    options = {"linestyle": "none", "markeredgewidth": 0, "clip_on": False, "zorder": 3}
+    axes.plot(x, y, marker="o", color="white", markersize=size + 0.5, **options)
+    angle = 360 / len(colors)
+    for number, color in enumerate(colors):
+        # The first part is on the left.
+        start = 90 + number * angle
+        marker = Path.wedge(start, start + angle) if len(colors) > 1 else "o"
+        axes.plot(x, y, marker=marker, color=color, markersize=size - 0.5, **options)
 
 
 def _annotate(axes, text: str, point: tuple, offset: tuple, coordinates="data", **style) -> None:

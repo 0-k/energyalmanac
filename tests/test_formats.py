@@ -175,6 +175,11 @@ def test_labels_stay_where_they_fit():
     assert chart._spread(np.array([10.0, 50, 51, 90]), 5, 0, 100) == pytest.approx([10, 48, 53, 90])
 
 
+def test_only_dots_at_the_same_place_are_split():
+    assert chart._same_place(np.array([105.0, 98.6, 105.2]), 0.5) == [(98.6, [1]), (105.0, [0, 2])]
+    assert chart._same_place(np.array([95.3, np.nan, 96.2]), 0.5) == [(95.3, [0]), (96.2, [2])]
+
+
 @pytest.mark.parametrize("weight", ["normal", "bold"])
 def test_font_comes_with_the_package(weight):
     font = chart.font_manager.FontProperties(family=chart._FONT, weight=weight)
