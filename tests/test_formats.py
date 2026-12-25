@@ -101,6 +101,56 @@ def test_chart_of_nine_technologies_over_time(both, monkeypatch):
     assert " + other renewables" in text or "Other renewables + " in text
 
 
+COUNTRIES = {"country": ["DEU", "KEN"], "metric": "emissions"}
+
+
+def test_several_countries_over_time_give_totals(both, monkeypatch):
+    answer = service.get_statistics(**COUNTRIES)
+    assert {row["technology"] for row in answer["rows"]} == {"total"}
+    assert {row["country"] for row in answer["rows"]} == {"DEU", "KEN"}
+    assert service.TOTAL_ONLY in answer["note"]
+    assert "Power-sector emissions, " in image_text(monkeypatch, **COUNTRIES)
+
+
+@pytest.mark.parametrize(
+    "filters",
+    [
+        {**COUNTRIES, "country": "DEU"},
+        {**COUNTRIES, "country": ["DEU", "DEU"]},
+        {**COUNTRIES, "year": 2024},
+        {**COUNTRIES, "metric": "generation_share"},
+        {**COUNTRIES, "technology": ["coal_total", "gas"]},
+    ],
+)
+def test_other_requests_keep_the_technologies(both, filters):
+    answer = service.get_statistics(**filters)
+    assert len({row["technology"] for row in answer["rows"]}) > 1
+    assert service.TOTAL_ONLY not in answer.get("note", "")
+
+
+def test_an_unknown_source_is_named(both):
+    with pytest.raises(ValueError, match="Unknown source"):
+        service.get_statistics(**COUNTRIES, source="embre")
+
+
+def test_csv_keeps_the_technologies(both):
+    data = pd.read_csv(io.StringIO(service.get_statistics(**COUNTRIES, limit=1000, format="csv")))
+    assert data["technology"].nunique() > 1
+
+
+def test_provisional_years_are_marked(monkeypatch):
+    axes_seen = []
+    monkeypatch.setattr(chart, "_name_lines", lambda axes, table: axes_seen.append(axes))
+    titles = []
+    monkeypatch.setattr(chart, "_write", lambda figure, title, subtitle, citation: titles.append(subtitle))
+    data = table({2023: 1.0, 2024: 2.0, 2025: 3.0})
+    chart.draw(data, ["synthetic"], provisional={"ember": 2025})
+    hollow = [line for line in axes_seen[0].lines if line.get_markerfacecolor() == "white"]
+    assert [list(line.get_xdata()) for line in hollow] == [[2025]]
+    chart.draw(data[data["year"] < 2025], ["synthetic"], provisional={"ember": 2025})
+    assert titles[0].endswith(", 2025 provisional") and "provisional" not in titles[1]
+
+
 def test_missing_values_are_not_zero(monkeypatch):
     lines = []
     monkeypatch.setattr(chart, "_name_lines", lambda axes, table: lines.append(table))
