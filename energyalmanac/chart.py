@@ -144,7 +144,7 @@ def draw_lcoe(data: pd.DataFrame, citation: list) -> bytes:
 def _canvas(title: str, subtitle: str, citation: list) -> tuple:
     """Figure with all text around the chart, and axes that fill the space between."""
     figure = Figure(figsize=(_WIDTH / 72, _HEIGHT / 72), dpi=200, facecolor="white")
-    y = _HEIGHT - 16
+    y = _HEIGHT - 9
     for text, size, weight, color in (
         (title, _TITLE, "bold", _INK),
         (subtitle, _SUBTITLE, "normal", _SECONDARY),
