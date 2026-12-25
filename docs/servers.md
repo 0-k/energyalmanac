@@ -42,16 +42,23 @@ please keep both citations when you use a result.
 | `json` | everything | `citation`, with details in `sources` |
 | `csv` | statistics, compare, profile, LCOE | column `citation` in every row |
 | `chart` | statistics, LCOE | at the bottom of the image |
+| `waterfall` | statistics, LCOE | at the bottom of the image |
 
 ```bash
 curl -o germany.csv "http://127.0.0.1:8000/statistics?country=DEU&year=2024&format=csv"
 curl -o germany.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generation&format=chart"
+curl -o change.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generation&year=2015&year=2025&format=waterfall"
 ```
 
 - **CSV files are never cut.** More rows than `limit` give an error, because a file has no place for a note.
 - **Charts are PNG images** with 1920 x 1080 pixels, for a 16:9 slide. They need a single metric. Several years
   give up to 8 lines, and a single year gives bars, or dots next to a table to compare two or three
   countries or sources.
+- **Waterfall charts** show how parts add up. With `/statistics`, they show which technologies explain the change in
+  capacity, generation or emissions between two years. They need one country, one source and exactly two years, and
+  always show all technologies. energyalmanac calculates the changes, and the chart says so. There is no chart if fuel
+  data is incomplete or the technologies do not add up to the total. If a source does not split fossil fuels, they
+  are one step. With `/lcoe`, they show the cost parts of a single plant.
 - **Several countries over several years** give only the total of each country if you name no technology, in JSON
   and charts. The `note` says so. For a breakdown, name technologies, or request a single country or year. Shares,
   capacity factors and similar figures, and CSV files, keep all technologies.

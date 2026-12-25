@@ -99,10 +99,12 @@ TableFormat = Annotated[
     Field(description="json, or csv for a file in which every row has its citation"),
 ]
 Format = Annotated[
-    Literal["json", "csv", "chart"],
+    Literal["json", "csv", "chart", "waterfall"],
     Field(
-        description="json, csv for a file in which every row has its citation, or chart for a "
-        "PNG image. A chart needs a single metric: several years give lines, one year gives bars or dots"
+        description="json, csv for a file in which every row has its citation, or a PNG image. A chart needs "
+        "a single metric: several years give lines, one year gives bars or dots. A waterfall shows which "
+        "technologies explain the change between two years. It needs one country, one of capacity, "
+        "generation or emissions, exactly two years and no technology"
     ),
 ]
 LcoeTechnology = Annotated[
@@ -113,8 +115,11 @@ LcoeTechnology = Annotated[
     ),
 ]
 LcoeFormat = Annotated[
-    Literal["json", "csv", "chart"],
-    Field(description="json, csv for a file in which every row has its citation, or chart for a PNG image"),
+    Literal["json", "csv", "chart", "waterfall"],
+    Field(
+        description="json, csv for a file in which every row has its citation, chart for a PNG image, or "
+        "waterfall for a PNG image with the cost parts of a single plant, such as investment and fuel"
+    ),
 ]
 Search = Annotated[
     Optional[str], Field(description="Only list countries whose name or code contains this text")
@@ -214,6 +219,8 @@ def get_statistics(
         names = query.as_list(source)
     _check_allowed(names)
     _check_figures(country, metric, names)
+    if format == "waterfall":
+        return _draw_change(country, metric, technology, year, names, unit, top)
     # A CSV file has no place for the note, so it keeps all technologies.
     total_only = technology is None and format != "csv" and _suits_totals(country, metric, year, names)
     if total_only:
@@ -300,9 +307,38 @@ def get_lcoe(
         data = costs.lcoe(country, technology or costs.MAIN_TECHNOLOGIES)
         return chart.draw_lcoe(data, _citation([costs.SOURCE]))
     data = costs.lcoe(country, technology)
+    if format == "waterfall":
+        from . import chart
+
+        return chart.draw_lcoe_parts(data, _citation([costs.SOURCE]))
     if format == "csv":
         return _csv(data, [costs.SOURCE], limit)
     return _response(data.drop(columns=["source", "release"]), [costs.SOURCE], limit)
+
+
+def _draw_change(country, metric, technology, year, sources: list, unit, top) -> bytes:
+    """Waterfall chart of the change between two years."""
+    single = [None if value is None else set(query.as_list(value)) for value in (country, metric, sources)]
+    if (
+        any(value is None or len(value) != 1 for value in single)
+        or not single[1] <= {"capacity", "generation", "emissions"}
+        or year is None
+        or len(set(query.as_list(year))) != 2
+        or technology is not None
+        or top is not None
+    ):
+        raise ValueError(
+            "A waterfall needs one country, one of capacity, generation or emissions, exactly two years and "
+            "one source. It always shows all technologies, so leave out technology and top"
+        )
+    from . import chart  # slow to import, and only needed here
+
+    data = query.lookup(country=country, metric=metric, year=year, source=sources, unit=unit)
+    if "incomplete_short" in data.attrs:
+        raise ValueError(f"No waterfall, because it would be wrong. {data.attrs['incomplete_short']}")
+    if data["year"].nunique() != 2:
+        raise ValueError(f"A waterfall needs data for both years. {data.attrs.get('note', '')}".strip())
+    return chart.draw_change(data, _citation(sources), provisional=_latest_year(sources[0]))
 
 
 def _suits_totals(country, metric, year, sources: list) -> bool:

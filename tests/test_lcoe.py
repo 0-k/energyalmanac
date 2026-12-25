@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import energyalmanac as ea
-from energyalmanac import costs, http_api, schema, service
+from energyalmanac import chart, costs, http_api, schema, service
 
 client = TestClient(http_api.app)
 
@@ -105,3 +105,15 @@ def test_csv_and_charts():
         assert client.get(f"/lcoe?{query}&format=chart").content.startswith(b"\x89PNG")
     response = client.get("/lcoe?country=DEU&technology=battery&technology=coal&format=chart")
     assert response.status_code == 400 and "cannot mix" in response.text
+
+
+def test_waterfall_of_the_cost_parts(monkeypatch):
+    drawn = []
+    monkeypatch.setattr(chart, "_waterfall", lambda axes, ends, steps: drawn.append((ends, steps)))
+    for country, technology in (("DEU", "coal"), ("DEU", "solar_pv"), ("USA", "battery")):
+        url = f"/lcoe?country={country}&technology={technology}&format=waterfall"
+        assert client.get(url).content.startswith(b"\x89PNG")
+    for ((_, total, _),), steps in drawn:
+        assert steps.sum() == pytest.approx(total, abs=0.05)
+    response = client.get("/lcoe?country=SVK&technology=smr_noak&format=waterfall")
+    assert response.status_code == 400 and "SVK smr_noak BWR; SVK smr_noak PWR" in response.text

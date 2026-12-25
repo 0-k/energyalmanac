@@ -1,7 +1,8 @@
 """Simple charts of statistics as PNG images, sized for a 16:9 slide.
 
 Several years give lines. A single year gives bars, or dots next to a small table to compare two or three
-series. Unit, definition, source and release are part of the image, so that they stay with it when copied.
+series. A waterfall shows how parts add up to a change or a total. Unit, definition, source and release are
+part of the image, so that they stay with it when copied.
 
 The style follows charts of The Economist and the principles of Edward Tufte: names next to the data
 instead of a legend, light grid lines, no frame, and nothing that is not needed to read the values.
@@ -21,7 +22,8 @@ from matplotlib.textpath import TextPath
 from matplotlib.ticker import MaxNLocator
 
 from . import schema
-from .figures import MAIN_TECHNOLOGIES
+from .costs import PARTS
+from .figures import MAIN_TECHNOLOGIES, contributions
 
 MAX_LINES = 8
 MAX_CATEGORIES = 20
@@ -51,7 +53,18 @@ _BASES = {
 _COLORS = ["#0f5c8e", "#d9543f", "#17998c", "#c78a0a", "#8a5aa0", "#5f8f2f", "#a0466f", "#3f8fd0"]
 #: The same colours, but dark enough for text.
 _TEXT_COLORS = ["#0f5c8e", "#b83a26", "#0e7268", "#8a5f00", "#744789", "#48701f", "#8c3a5f", "#2a6ea6"]
+#: Rises and falls in a waterfall. Not green and red, because a fall can be good or bad.
+_RISE, _FALL = 0, 1
 _INK, _SECONDARY, _GRID = "#1a1a1a", "#5c6066", "#d9dcdf"
+
+_PART_LABELS = {
+    "investment": "Investment",
+    "decommissioning": "Decommissioning",
+    "fuel": "Fuel",
+    "om_fixed": "Fixed O&M",
+    "om_variable": "Variable O&M",
+    "carbon": "Carbon",
+}
 
 # Sizes are in points.
 _WIDTH, _HEIGHT, _MARGIN = 691.2, 388.8, 22
@@ -125,6 +138,58 @@ def draw_lcoe(data: pd.DataFrame, citation: list) -> bytes:
         technology=data["label"].where(~several, data["label"] + ", " + data["design"]),
     )
     varying = [name for name in ("country", "technology") if data[name].nunique() > 1]
+    with _DRAWING, style.context(_STYLE):
+        figure, axes = _canvas(*_lcoe_texts(data), citation)
+        _compare(axes, data, varying)
+        return _png(figure)
+
+
+def draw_change(data: pd.DataFrame, citation: list, provisional: Optional[int] = None) -> bytes:
+    """PNG of a waterfall from the total of one year to that of another, with the change by technology.
+
+    ``data`` is a table as for :func:`energyalmanac.figures.contributions`. ``provisional`` is the provisional
+    year of the source, whose bar is hollow.
+    """
+    parts = contributions(data)
+    first, last = parts.columns[:2]
+    labels = _labels(schema.technologies(), "code", "label") | _SHORT
+    totals = data[data["technology"] == "total"].set_index("year")["value"]
+    title = _TITLES[data["metric"].iloc[0]]
+    country = _labels(schema.countries(), "country", "name")[data["country"].iloc[0]]
+    title = f"Change in {title[0].lower()}{title[1:]} in {country}, {first}–{last}"
+    basis = _basis(data.loc[data["technology"].isin(["total", *parts.index]), "basis"].unique())
+    subtitle = f"{data['unit'].iloc[0]} ({basis}), changes calculated by energyalmanac"
+    if provisional in (first, last):
+        subtitle += f", {provisional} provisional"
+    with _DRAWING, style.context(_STYLE):
+        figure, axes = _canvas(title, subtitle, citation)
+        ends = [(str(year), totals[year], year == provisional) for year in (first, last)]
+        _waterfall(axes, ends, parts["change"].rename(labels))
+        return _png(figure)
+
+
+def draw_lcoe_parts(data: pd.DataFrame, citation: list) -> bytes:
+    """PNG of a waterfall with the cost parts of one plant from :func:`energyalmanac.lcoe`."""
+    if len(data) != 1:
+        plants = data["country"] + " " + data["technology"] + " " + data["design"].fillna("")
+        found = f"{len(data)} plants: {'; '.join(plants.str.strip()[:5])}" if len(data) else "no plant"
+        raise ValueError(f"A waterfall shows the cost parts of a single plant, but the filters give {found}")
+    plant = data.iloc[0]
+    parts = plant[PARTS].astype(float).dropna().rename(_PART_LABELS)
+    rest = plant["value"] - parts.sum()
+    if abs(rest) >= 0.05:
+        parts["Not itemised"] = rest
+    data = data.assign(
+        country=data["country"].map(_labels(schema.countries(), "country", "name")), technology=data["label"]
+    )
+    with _DRAWING, style.context(_STYLE):
+        figure, axes = _canvas(*_lcoe_texts(data), citation)
+        _waterfall(axes, [("Total", plant["value"], False)], parts)
+        return _png(figure)
+
+
+def _lcoe_texts(data: pd.DataFrame) -> tuple:
+    """Title and subtitle."""
     storage = data["measure"].iloc[0] == "lcos"
     title = "Levelised cost of storage" if storage else "Levelised cost of electricity"
     if data["country"].nunique() == 1:
@@ -135,11 +200,7 @@ def draw_lcoe(data: pd.DataFrame, citation: list) -> bytes:
     if data["carbon"].notna().any():
         subtitle += f", {data['carbon_price'].iloc[0]:.0f} USD/t CO₂"
     subtitle += ", without charging costs" if storage else ", without grid costs"
-    subtitle += ", price year not stated"
-    with _DRAWING, style.context(_STYLE):
-        figure, axes = _canvas(title + ", 2025", subtitle, citation)
-        _compare(axes, data, varying)
-        return _png(figure)
+    return title + ", 2025", subtitle + ", price year not stated"
 
 
 def _canvas(title: str, subtitle: str, citation: list) -> tuple:
@@ -188,11 +249,11 @@ def _text_width(text: str, size: float, weight: str = "normal") -> float:
     return TextPath((0, 0), text, size=size, prop=font).get_extents().x1
 
 
-def _wrap(text: str, size: float, weight: str = "normal") -> list:
+def _wrap(text: str, size: float, weight: str = "normal", width: float = _WIDTH - 2 * _MARGIN) -> list:
     lines = [""]
     for word in text.split():
         longer = f"{lines[-1]} {word}".strip()
-        if lines[-1] and _text_width(longer, size, weight) > _WIDTH - 2 * _MARGIN:
+        if lines[-1] and _text_width(longer, size, weight) > width:
             lines.append(word)
         else:
             lines[-1] = longer
@@ -515,3 +576,72 @@ def _texts(data: pd.DataFrame) -> tuple:
 
 def _basis(codes) -> str:
     return _BASES["mixed"] if len(codes) > 1 else _BASES.get(codes[0], codes[0])
+
+
+def _waterfall(axes, ends: list, steps: pd.Series) -> None:
+    """Totals as grey bars, and between them each step from the level that the one before has reached.
+
+    ``ends`` has the name and value of the last total, or of the first and the last one, and whether it is
+    provisional. The scale starts at zero, so that the steps can be compared with the totals.
+    """
+    left, bottom, right, top = _edges(axes)
+    count = len(ends) + len(steps)
+    width = (right - left) / count
+    names = [*(name for name, *_ in ends[:-1]), *steps.index, ends[-1][0]]
+    lines = [_wrap(name, _SCALE, "normal", width - 4) for name in names]
+    bottom += 8 + 1.25 * _SCALE * max(map(len, lines))
+    top += 6
+    _place(axes, left, bottom, right, top)
+    thickness = min(0.66, 60 / width)
+
+    level = ends[0][1] if len(ends) > 1 else 0.0
+    levels = [level, *(level + steps.cumsum())]
+    totals = [value for _, value, _ in ends]
+    highest = max(*levels, *totals)
+    axes.set_xlim(-0.5, count - 0.5)
+    axes.set_ylim(min(0, *levels), highest)
+    # The same decimals everywhere, so that a reader can add the numbers up.
+    decimals = 0 if highest >= 1000 else 1 if highest >= 10 else 2
+
+    def label(position, height, text, color) -> None:
+        _annotate(
+            axes, text, (position, height), (0, 4), ha="center", va="baseline", size=_LABEL, color=color
+        )
+
+    for position, (_, value, provisional) in zip([0, count - 1][-len(ends) :], ends):
+        fill = {"facecolor": "white" if provisional else _SECONDARY, "edgecolor": _SECONDARY}
+        axes.bar(position, value, width=thickness, linewidth=1.6, clip_on=False, **fill)
+        label(position, value, f"{value:,.{decimals}f}", _INK)
+    offset = len(ends) - 1
+    for number, change in enumerate(steps):
+        start, end = levels[number], levels[number + 1]
+        color = _RISE if change > 0 else _FALL
+        bar_color, text_color = _COLORS[color], _TEXT_COLORS[color]
+        text = f"{change:+,.{decimals}f}".replace("-", "−")
+        if not text.strip("+−0.,"):
+            text, bar_color, text_color = text[1:], _SECONDARY, _SECONDARY
+        axes.bar(offset + number, change, bottom=start, width=thickness, color=bar_color)
+        # The bar of a very small step can be thinner than a pixel, but a line is always visible.
+        sides = (offset + number - thickness / 2, offset + number + thickness / 2)
+        axes.hlines(end, *sides, color=bar_color, linewidth=0.8)
+        label(offset + number, max(start, end), text, text_color)
+    # Thin lines carry each level to the next bar.
+    for number, height in enumerate(levels[1 - offset :], start=1 - offset):
+        position = offset + number - 1
+        gap = (position + thickness / 2, position + 1 - thickness / 2)
+        axes.hlines(height, *gap, color=_SECONDARY, linewidth=0.8, clip_on=False)
+    axes.axhline(0, color=_INK, linewidth=1, zorder=1.5, clip_on=False)
+    for position, text in enumerate(lines):
+        ink = {"color": _INK, "weight": "bold"} if position in (offset - 1, count - 1) else {"color": _INK}
+        for row, line in enumerate(text):
+            offsets = (0, -6 - 1.25 * _SCALE * row)
+            _annotate(
+                axes,
+                line,
+                (position, 0),
+                offsets,
+                axes.get_xaxis_transform(),
+                ha="center",
+                va="top",
+                **ink,
+            )

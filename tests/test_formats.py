@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from energyalmanac import chart, service
+from energyalmanac.figures import contributions
 
 GERMANY = {"country": "DEU", "metric": "generation", "year": 2024}
 
@@ -212,3 +213,74 @@ def test_unusual_values_are_drawn(values):
 def test_unreadable_charts_are_refused(both, filters, message):
     with pytest.raises(ValueError, match=message):
         service.get_statistics(**filters, format="chart")
+
+
+CHANGE = {"country": "DEU", "metric": "generation", "year": [2023, 2024]}
+
+
+def test_waterfall_explains_the_change(both, monkeypatch):
+    drawn = []
+    waterfall = chart._waterfall
+    monkeypatch.setattr(chart, "_waterfall", lambda *values: drawn.append(values) or waterfall(*values))
+    titles = []
+    canvas = chart._canvas
+    monkeypatch.setattr(chart, "_canvas", lambda *texts: titles.append(texts) or canvas(*texts))
+    assert service.get_statistics(**CHANGE, format="waterfall").startswith(b"\x89PNG")
+    ((_, ((_, first, _), (_, last, _)), steps),) = drawn
+    assert first + steps.sum() == pytest.approx(last, abs=0.05)
+    assert steps.is_monotonic_increasing and "Coal" in steps and "Fossil" not in steps
+    ((title, subtitle, citation),) = titles
+    assert title == "Change in electricity generation in Germany, 2023–2024"
+    assert "changes calculated by energyalmanac" in subtitle
+    assert "Ember, Yearly" in citation[0] and "github.com/0-k/energyalmanac" in citation[1]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"country": ["DEU", "KEN"]},
+        {"metric": "emission_intensity"},
+        {"year": 2024},
+        {"year": None},
+        {"technology": "solar"},
+        {"source": ["ember", "eia"]},
+        {"top": 3},
+    ],
+)
+def test_waterfall_needs_one_change(both, change):
+    with pytest.raises(ValueError, match="A waterfall needs one country"):
+        service.get_statistics(**{**CHANGE, **change}, format="waterfall")
+
+
+def parts(**values):
+    """Synthetic statistics: technology -> values of 2020 and 2024."""
+    return pd.concat(table(dict(zip((2020, 2024), pair)), name) for name, pair in values.items())
+
+
+def test_contributions():
+    # Nuclear closed, so it has no value any more.
+    data = parts(total=(10.0, 9.0), coal_total=(6.0, 4.0), nuclear=(4.0, np.nan), solar=(np.nan, 5.0))
+    assert contributions(data)["change"].to_dict() == {"nuclear": -4, "coal_total": -2, "solar": 5}
+
+
+def test_contributions_keep_fossil_fuels_together_if_they_are_not_split():
+    data = parts(total=(10.0, 9.0), fossil=(8.0, 5.0), wind=(2.0, 4.0))
+    assert contributions(data)["change"].to_dict() == {"fossil": -3, "wind": 2}
+
+
+def test_contributions_must_add_up():
+    with pytest.raises(ValueError, match="do not add up"):
+        contributions(parts(total=(10.0, 9.0), wind=(2.0, 4.0)))
+    with pytest.raises(ValueError, match="no total"):
+        contributions(parts(total=(10.0, np.nan), wind=(10.0, 4.0)))
+
+
+def test_waterfall_refuses_incomplete_totals(monkeypatch):
+    def incomplete(**filters):
+        data = parts(total=(10.0, 9.0), wind=(10.0, 9.0))
+        data.attrs["incomplete_short"] = "Fuel data is incomplete for DEU 2020."
+        return data
+
+    monkeypatch.setattr(service.query, "lookup", incomplete)
+    with pytest.raises(ValueError, match="incomplete for DEU 2020"):
+        service.get_statistics(**CHANGE, format="waterfall")
