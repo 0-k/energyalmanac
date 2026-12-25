@@ -72,13 +72,17 @@ def compare(country=None, metric=None, year=None, technology=None, sources=("emb
         known = schema.technologies().set_index("code")["label"].to_dict()
         query.check_known(query.as_list(technologies), known, "technology")
     # All technologies are needed to choose the level of comparison, and earlier years to explain differences.
-    data = {name: query.get(**filters, source=name) for name in sources}
-    history = {name: query.get(**{**filters, "year": None}, source=name) for name in sources}
+    data = {name: query.lookup(**filters, source=name) for name in sources}
+    history = {name: query.lookup(**{**filters, "year": None}, source=name) for name in sources}
     tables = [
         _compare_pair(data[a], data[b], technologies, _Context(history[a], history[b], [a, b]))
         for a, b in combinations(sources, 2)
     ]
-    return pd.concat(tables, ignore_index=True)
+    result = pd.concat(tables, ignore_index=True)
+    incomplete = [table.attrs["incomplete"] for table in data.values() if "incomplete" in table.attrs]
+    if incomplete:
+        result.attrs["incomplete"] = " ".join(incomplete)
+    return result
 
 
 def _compare_pair(a: pd.DataFrame, b: pd.DataFrame, technology, context: "_Context") -> pd.DataFrame:

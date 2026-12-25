@@ -22,7 +22,7 @@ import pandas as pd
 import platformdirs
 import requests
 
-from . import schema
+from . import completeness, schema
 from ._version import __version__
 from .sources import eia, ember, irena
 
@@ -209,6 +209,17 @@ def read_meta(source: str, release: str) -> dict:
 
 def read(source: str, release: Optional[str] = None) -> pd.DataFrame:
     """Statistics of a cached release, by default the latest. The table is shared, so never change it."""
+    path = _table_path(source, release)
+    return _read_parquet(path, path.stat().st_mtime_ns)
+
+
+def read_incomplete(source: str, release: Optional[str] = None) -> pd.DataFrame:
+    """The totals of a cached release that rest on incomplete fuel data. Shared like in :func:`read`."""
+    path = _table_path(source, release)
+    return _find_incomplete(path, path.stat().st_mtime_ns)
+
+
+def _table_path(source: str, release: Optional[str]) -> Path:
     available = releases(source)
     if not available:
         how = (
@@ -224,9 +235,14 @@ def read(source: str, release: Optional[str] = None) -> pd.DataFrame:
     if meta["energyalmanac_version"] != __version__:
         # The mapping may have changed since the release was cached.
         _build(_SOURCES[source], directory, meta)
-    return _read_parquet(directory / "data.parquet", (directory / "data.parquet").stat().st_mtime_ns)
+    return directory / "data.parquet"
 
 
 @lru_cache(maxsize=4)
 def _read_parquet(path: Path, modified: int) -> pd.DataFrame:
     return pd.read_parquet(path)
+
+
+@lru_cache(maxsize=4)
+def _find_incomplete(path: Path, modified: int) -> pd.DataFrame:
+    return completeness.find(_read_parquet(path, modified))

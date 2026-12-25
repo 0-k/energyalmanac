@@ -8,7 +8,7 @@ from typing import Optional
 import pandas as pd
 from energyunits import EnergyUnitsError, Quantity
 
-from . import cache, figures, schema
+from . import cache, completeness, figures, schema
 
 
 def as_list(value) -> list:
@@ -84,7 +84,20 @@ def get(
     ``NaN``; a zero was reported as zero.
 
     The technologies include aggregates and their parts, so do not sum over all of them.
+
+    If a total rests on incomplete fuel data, sums and figures that energyalmanac calculates from it are
+    ``NaN``, and their ``source_label`` says so. A total that the source reports is kept. Both give a warning.
     """
+    result = lookup(country, metric, technology, year, source, release, unit, top)
+    if "incomplete" in result.attrs:
+        warnings.warn(result.attrs["incomplete"], stacklevel=2)
+    return result
+
+
+def lookup(
+    country=None, metric=None, technology=None, year=None, source="ember", release=None, unit=None, top=None
+) -> pd.DataFrame:
+    """Like :func:`get`, but incomplete totals are only described in ``attrs["incomplete"]``."""
     # The filters are used more than once, which would exhaust a generator.
     country, metric, technology, year = (
         None if value is None else as_list(value) for value in (country, metric, technology, year)
@@ -93,21 +106,24 @@ def get(
     source_names = cached_sources() if source is None else as_list(source)
     check_known(source_names, info["name"].to_dict(), "source")
     tables = [cache.read(name, release) for name in source_names]
+    gaps = [cache.read_incomplete(name, release) for name in source_names]
     all_years = pd.concat([table["year"].agg(["min", "max"]) for table in tables])
 
     names = {name: name for name in [*schema.UNITS, *schema.figures()["figure"]]}
     if country is not None:
         check_known(country, schema.countries().set_index("country")["name"].to_dict(), "country")
         tables = [table[table["country"].isin(country)] for table in tables]
+        gaps = [gap[gap["country"].isin(country)] for gap in gaps]
     if metric is not None:
         check_known(metric, names, "metric")
     if technology is not None:
         check_known(technology, schema.technologies().set_index("code")["label"].to_dict(), "technology")
     if year is not None:
         _check_years(year, all_years)
+    tables = [_without_incomplete_sums(table, gap) for table, gap in zip(tables, gaps)]
     data = pd.concat(tables, ignore_index=True)
     if metric is not None:
-        data = _with_figures(data, country, metric, year)
+        data = _with_figures(data, dict(zip(source_names, gaps)), country, metric, year)
     before = data
     selected = pd.Series(True, index=data.index)
     if technology is not None:
@@ -116,15 +132,46 @@ def get(
         selected &= data["year"].isin(year)
 
     result = data[selected].reset_index(drop=True)
+    incomplete = [_behind(result, name, gap, year) for name, gap in zip(source_names, gaps)]
     if top is not None:
         result = _largest(result, top)
     if result.empty:
         result.attrs["note"] = f"No data for this combination of filters. {_why_empty(before)}"
-        warnings.warn(result.attrs["note"], stacklevel=2)
+        warnings.warn(result.attrs["note"], stacklevel=3)
     if unit is not None:
         result = _convert(result, unit)
     result.attrs["attribution"] = [info.loc[name, "attribution"] for name in source_names]
+    found = [(info.loc[name, "name"], gap) for name, gap in zip(source_names, incomplete) if len(gap)]
+    if found:
+        texts = [f"{name}: {completeness.describe(gap)}" for name, gap in found]
+        result.attrs["incomplete"] = f"Incomplete fuel data in {'. In '.join(texts)}. {_INCOMPLETE}"
+        short = "; ".join(completeness.describe(gap, names=False) for _, gap in found)
+        result.attrs["incomplete_short"] = f"Fuel data is incomplete for {short}."
     return result
+
+
+_INCOMPLETE = "Reported totals cover only the rest, and nothing is calculated from them."
+
+
+def _without_incomplete_sums(data: pd.DataFrame, gaps: pd.DataFrame) -> pd.DataFrame:
+    """Leave out incomplete sums that energyalmanac calculated. Reported values always stay as they are."""
+    rows = (data["status"] == "derived") & completeness.matches(data, gaps)
+    if not rows.any():
+        return data
+    return data.assign(
+        value=data["value"].mask(rows), source_label=data["source_label"].mask(rows, completeness.LABEL)
+    )
+
+
+def _behind(result: pd.DataFrame, source: str, gaps: pd.DataFrame, years: Optional[list]) -> pd.DataFrame:
+    """The incomplete totals among the rows of a result, and those behind figures that were left out."""
+    rows = result[result["source"] == source]
+    direct = gaps[completeness.matches(gaps, rows)]
+    # A figure can also depend on the year before, and a growth rate on the first requested year.
+    left_out = rows[(rows["source_label"] == completeness.LABEL) & ~rows["metric"].isin(schema.UNITS)]
+    needed = set(left_out["year"]) | set(left_out["year"] - 1) | set(years or [])
+    behind = gaps[gaps["country"].isin(left_out["country"]) & gaps["year"].isin(needed)]
+    return pd.concat([direct, behind])
 
 
 def _why_empty(data: pd.DataFrame) -> str:
@@ -136,14 +183,14 @@ def _why_empty(data: pd.DataFrame) -> str:
     return f"There is data for {years} and these technologies: {', '.join(sorted(set(data['technology'])))}."
 
 
-def _with_figures(data: pd.DataFrame, countries, metrics: list, years) -> pd.DataFrame:
+def _with_figures(data: pd.DataFrame, gaps: dict, countries, metrics: list, years) -> pd.DataFrame:
     """The rows of the requested metrics, with the calculated ones added."""
     tables = [data[data["metric"].isin(metrics)]]
     for name in metrics:
         if name in schema.UNITS:
             continue
-        for _, rows in data.groupby("source", sort=False):
-            tables.append(figures.calculate(name, rows, countries, years))
+        for source, rows in data.groupby("source", sort=False):
+            tables.append(figures.calculate(name, rows, countries, years, gaps[source]))
     return pd.concat(tables, ignore_index=True)
 
 
@@ -193,7 +240,7 @@ def profile(country: str, year: int, source: str = "ember", release: Optional[st
     table.insert(1, "year", year)
     table["source"] = source
     table["release"] = data["release"].iloc[0] if len(data) else None
-    table.attrs["attribution"] = data.attrs["attribution"]
+    table.attrs = data.attrs
     return table
 
 
