@@ -27,7 +27,7 @@ Measured on 2026-12-23 with 1 CPU and 1 GiB. Memory is from 2026-12-25, after th
 | Start | 2.6 s until the first answer |
 | Lookup, ranking or comparison for one year | below 0.4 s |
 | Chart | 0.7 s |
-| Memory | at most 510 MB, with 48 of the largest requests at once. 17 of them got an answer, and 31 were told that the server is busy |
+| Memory | at most 510 MB, with 48 large requests at once. 16 of them got an answer, and 32 were told that the server is busy |
 | Throughput | 8 requests per second, with one in six a chart |
 
 ## At home, without a container

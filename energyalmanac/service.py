@@ -348,7 +348,8 @@ def _check_figures(country, metric, sources: list) -> None:
     countries = len(schema.countries()) if country is None else len(query.as_list(country))
     if len(figures) * countries * len(sources) > MAX_FIGURE_COUNTRIES:
         raise ValueError(
-            f"{len(figures)} calculated figures for {countries} countries and {len(sources)} sources are too many at once. "
+            f"{len(figures)} calculated figures for {countries} countries and {len(sources)} sources "
+            "are too many at once. "
             "Choose fewer figures, countries or sources"
         )
 
