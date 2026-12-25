@@ -1,24 +1,30 @@
 """Simple charts of statistics as PNG images, sized for a 16:9 slide.
 
-Several years give lines, and a single year gives bars. Unit, definition, source and release are part of the
-image, so that they stay with it when it is copied.
+Several years give lines. A single year gives bars, or dots next to a small table to compare two or three
+series. Unit, definition, source and release are part of the image, so that they stay with it when copied.
+
+The style follows charts of The Economist and the principles of Edward Tufte: names next to the data
+instead of a legend, light grid lines, no frame, and nothing that is not needed to read the values.
 """
 
 import io
-import textwrap
 import threading
+from pathlib import Path
 from typing import Optional
 
+import numpy as np
 import pandas as pd
+from matplotlib import font_manager, style
 from matplotlib.figure import Figure
-from matplotlib.ticker import FuncFormatter, MaxNLocator
+from matplotlib.textpath import TextPath
+from matplotlib.ticker import MaxNLocator
 
 from . import schema
 from .figures import MAIN_TECHNOLOGIES
 
 MAX_LINES = 8
 MAX_CATEGORIES = 20
-MAX_BARS_PER_CATEGORY = 3
+MAX_SERIES_PER_CATEGORY = 3
 
 #: A server draws one chart at a time. Many at once would not be faster, but need much more memory.
 _DRAWING = threading.Lock()
@@ -41,8 +47,21 @@ _BASES = {
 }
 
 # Neighbours in this order stay distinguishable with colour vision deficiencies, so never change it.
-_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
-_INK, _SECONDARY, _GRID, _AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+_COLORS = ["#0f5c8e", "#d9543f", "#17998c", "#c78a0a", "#8a5aa0", "#5f8f2f", "#a0466f", "#3f8fd0"]
+#: The same colours, but dark enough for text.
+_TEXT_COLORS = ["#0f5c8e", "#b83a26", "#0e7268", "#8a5f00", "#744789", "#48701f", "#8c3a5f", "#2a6ea6"]
+_INK, _SECONDARY, _GRID = "#1a1a1a", "#5c6066", "#d9dcdf"
+
+# Sizes are in points.
+_WIDTH, _HEIGHT, _MARGIN = 691.2, 388.8, 22
+_TITLE, _SUBTITLE, _LABEL, _SCALE, _SOURCE = 17, 11, 10, 9, 8
+
+# The font is part of the package, so that charts look the same on every computer.
+_FONT = "IBM Plex Sans"
+for _file in sorted((Path(__file__).parent / "fonts").glob("*.ttf")):
+    font_manager.fontManager.addfont(_file)
+# The default style, because the settings of the computer could change anything else.
+_STYLE = ["default", {"font.family": [_FONT, "DejaVu Sans"]}]
 
 
 def default_technologies(metric) -> list:
@@ -63,7 +82,7 @@ def draw(data: pd.DataFrame, citation: list, provisional: Optional[dict] = None)
     ``citation`` is a list of lines for the bottom of the image. ``provisional`` has the provisional year of
     each source, which gets hollow dots and is named below the title.
     """
-    with _DRAWING:
+    with _DRAWING, style.context(_STYLE):
         return _draw(data.assign(provisional=data["year"] == data["source"].map(provisional or {})), citation)
 
 
@@ -73,6 +92,9 @@ def _draw(data: pd.DataFrame, citation: list) -> bytes:
         raise ValueError(f"A chart needs data for exactly one metric, but got {list(metrics) or 'no rows'}")
     if data["value"].notna().sum() < 2:
         raise ValueError("A chart needs at least two values. Use more years, countries or technologies")
+    # Years without any value before or after the data would only be empty space.
+    known = data.loc[data["value"].notna(), "year"]
+    data = data[data["year"].between(known.min(), known.max())]
     lines = data["year"].nunique() > 1
     all_main = set(data["technology"]) == set(MAIN_TECHNOLOGIES)
     data = data.assign(
@@ -84,14 +106,13 @@ def _draw(data: pd.DataFrame, citation: list) -> bytes:
         data = _fold_smallest(data)
     varying = [name for name in ("country", "technology", "source") if data[name].nunique() > 1]
 
-    figure, axes = _canvas()
-    (_lines if lines else _bars)(axes, data, varying)
-    _texts(figure, data, citation)
+    figure, axes = _canvas(*_texts(data), citation)
+    (_lines if lines else _compare)(axes, data, varying)
     return _png(figure)
 
 
 def draw_lcoe(data: pd.DataFrame, citation: list) -> bytes:
-    """PNG with one bar per row of a table from :func:`energyalmanac.lcoe`."""
+    """PNG with one bar or dot per row of a table from :func:`energyalmanac.lcoe`."""
     if data["value"].notna().sum() < 2:
         raise ValueError("A chart needs at least two values. Use more countries or technologies")
     if data["measure"].nunique() > 1:
@@ -114,22 +135,67 @@ def draw_lcoe(data: pd.DataFrame, citation: list) -> bytes:
         subtitle += f", {data['carbon_price'].iloc[0]:.0f} USD/t CO₂"
     subtitle += ", without charging costs" if storage else ", without grid costs"
     subtitle += ", price year not stated"
-    with _DRAWING:
-        figure, axes = _canvas()
-        _bars(axes, data, varying)
-        # The licence of the report needs two more lines at the bottom.
-        left, bottom, width, height = axes.get_position().bounds
-        axes.set_position((left, bottom + 0.05, width, height - 0.05))
-        _write(figure, title + ", 2025", subtitle, citation)
+    with _DRAWING, style.context(_STYLE):
+        figure, axes = _canvas(title + ", 2025", subtitle, citation)
+        _compare(axes, data, varying)
         return _png(figure)
 
 
-def _canvas() -> tuple:
-    figure = Figure(figsize=(9.6, 5.4), dpi=200, facecolor="white")
-    axes = figure.add_axes((0.08, 0.17, 0.87, 0.65))
+def _canvas(title: str, subtitle: str, citation: list) -> tuple:
+    """Figure with all text around the chart, and axes that fill the space between."""
+    figure = Figure(figsize=(_WIDTH / 72, _HEIGHT / 72), dpi=200, facecolor="white")
+    y = _HEIGHT - 16
+    for text, size, weight, color in (
+        (title, _TITLE, "bold", _INK),
+        (subtitle, _SUBTITLE, "normal", _SECONDARY),
+    ):
+        for line in _wrap(text, size, weight):
+            y -= 1.3 * size
+            _write(figure, line, y, size, weight, color)
+        y -= 2
+    top = y - 30
+    y = 14
+    for line in reversed([line for text in citation for line in _wrap(text, _SOURCE)]):
+        _write(figure, line, y, _SOURCE, "normal", _SECONDARY)
+        y += 1.45 * _SOURCE
+    axes = figure.add_axes((0, 0, 1, 1))
     axes.spines[:].set_visible(False)
-    axes.tick_params(colors=_SECONDARY, length=0, labelsize=10)
+    axes.tick_params(length=0, labelbottom=False, labelleft=False)
+    axes.set_axisbelow(True)
+    _place(axes, _MARGIN, y + 8, _WIDTH - _MARGIN, top)
     return figure, axes
+
+
+def _write(figure, text: str, y: float, size: float, weight: str, color: str) -> None:
+    figure.text(_MARGIN / _WIDTH, y / _HEIGHT, text, fontsize=size, fontweight=weight, color=color)
+
+
+def _place(axes, left: float, bottom: float, right: float, top: float) -> None:
+    axes.set_position((left / _WIDTH, bottom / _HEIGHT, (right - left) / _WIDTH, (top - bottom) / _HEIGHT))
+
+
+def _edges(axes) -> tuple:
+    """Left, bottom, right and top of the axes."""
+    left, bottom, right, top = axes.get_position().extents
+    return left * _WIDTH, bottom * _HEIGHT, right * _WIDTH, top * _HEIGHT
+
+
+def _text_width(text: str, size: float, weight: str = "normal") -> float:
+    if not text.strip():
+        return 0
+    font = font_manager.FontProperties(weight=weight)
+    return TextPath((0, 0), text, size=size, prop=font).get_extents().x1
+
+
+def _wrap(text: str, size: float, weight: str = "normal") -> list:
+    lines = [""]
+    for word in text.split():
+        longer = f"{lines[-1]} {word}".strip()
+        if lines[-1] and _text_width(longer, size, weight) > _WIDTH - 2 * _MARGIN:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    return lines
 
 
 def _png(figure) -> bytes:
@@ -153,9 +219,22 @@ def _labels(table: pd.DataFrame, code: str, label: str) -> dict:
     return table.set_index(code)[label].to_dict()
 
 
-def _number(value: float, position=None) -> str:
+def _number(value: float) -> str:
     size = abs(value)
-    return f"{value:,.0f}" if size >= 100 or value == int(value) else f"{value:,.{1 if size >= 10 else 2}f}"
+    text = f"{value:,.0f}" if size >= 100 or value == int(value) else f"{value:,.{1 if size >= 10 else 2}f}"
+    return text.replace("-", "−")
+
+
+def _ticks(low: float, high: float, count: int) -> tuple:
+    """Round values for the scale, and its limits. Intervals that are mostly empty are left out."""
+    ticks = MaxNLocator(nbins=count, steps=[1, 2, 2.5, 5, 10]).tick_values(low, high)
+    if len(ticks) > 2 and high < (ticks[-2] + ticks[-1]) / 2:
+        ticks = ticks[:-1]
+    if len(ticks) > 2 and low > (ticks[0] + ticks[1]) / 2:
+        ticks = ticks[1:]
+    room = 0.03 * (high - low)
+    bottom = ticks[0] if low >= ticks[0] else low - room
+    return ticks, bottom, ticks[-1] if high <= ticks[-1] else high + room
 
 
 def _lines(axes, data: pd.DataFrame, varying: list) -> None:
@@ -167,89 +246,127 @@ def _lines(axes, data: pd.DataFrame, varying: list) -> None:
             "Choose fewer countries, technologies or sources, or a single year for bars"
         )
     # A missing year is a gap in the line, not zero.
-    years = range(data["year"].min(), data["year"].max() + 1)
+    first, last = int(data["year"].min()), int(data["year"].max())
     data = data.assign(name=names)
-    table = data.pivot(index="year", columns="name", values="value").reindex(years)[order]
-    for color, name in zip(_COLORS, order):
-        # The dots also show single years between gaps.
-        axes.plot(
-            table.index,
-            table[name],
-            color=color,
-            linewidth=2,
-            label=name,
-            marker="o",
-            markersize=4,
-            clip_on=False,
-        )
-        hollow = data[data["provisional"] & (data["name"] == name)]
-        axes.plot(
-            hollow["year"],
-            hollow["value"],
-            color=color,
-            linestyle="none",
-            marker="o",
-            markersize=5,
-            markerfacecolor="white",
-            markeredgewidth=1.5,
-            clip_on=False,
-            zorder=3,
-        )
+    table = data.pivot(index="year", columns="name", values="value").reindex(range(first, last + 1))[order]
 
-    low, high = min(0, table.min().min()), max(0, table.max().max())
-    axes.set_ylim(low * 1.05, high * 1.05 or 1)
-    axes.margins(x=0.02)
-    axes.set_axisbelow(True)
+    # The names of the lines are on the right, and the years below.
+    left, bottom, right, top = _edges(axes)
+    right -= 12 + max(sum(_label_widths(table, name)) for name in table)
+    bottom += 16
+    _place(axes, left, bottom, right, top)
+    ticks, low, high = _ticks(min(0, table.min().min()), max(0, table.max().max()), 5)
+    axes.set_ylim(low, high)
+    axes.set_yticks(ticks)
     axes.grid(axis="y", color=_GRID, linewidth=0.8)
-    axes.axhline(0, color=_AXIS, linewidth=0.8, zorder=1)
-    axes.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=12))
-    axes.yaxis.set_major_formatter(FuncFormatter(_number))
-    # Leave room for the longest name and its value.
-    axes.set_position((0.08, 0.17, 0.80 - 0.0075 * max(map(len, order)), 0.65))
+    axes.axhline(0, color=_INK, linewidth=1, zorder=1.5, clip_on=False)
+    # The scale is above the grid lines, and the data start to the right of it.
+    scale = [_number(tick) for tick in ticks]
+    for tick, text in zip(ticks, scale):
+        _annotate(axes, text, (0, tick), (0, 3), axes.get_yaxis_transform(), color=_SECONDARY, va="bottom")
+    space = max(_text_width(text, _SCALE) for text in scale) + 14
+    per_point = (last - first) / (right - left - space - 5)
+    axes.set_xlim(first - space * per_point, last + 5 * per_point)
+    years = _years(first, last)
+    axes.set_xticks(years)
+    axes.tick_params(axis="x", length=3, color=_SECONDARY)
+    for number, year in enumerate(years):
+        new_century = number == 0 or year // 100 != years[number - 1] // 100
+        text = str(year) if new_century else f"{year % 100:02d}"
+        _annotate(axes, text, (year, 0), (0, -6), axes.get_xaxis_transform(), ha="center", va="top")
+
+    provisional = data[data["provisional"]].pivot(index="year", columns="name", values="value")
+    for color, name in zip(_COLORS, order):
+        line = table[name]
+        axes.plot(line.index, line, color=color, linewidth=2.3, solid_capstyle="round", clip_on=False)
+        # Dots show the value that is written next to the line, and single years between gaps.
+        dots = line[(line.shift().isna() & line.shift(-1).isna()) | (line.index == line.last_valid_index())]
+        _dots(axes, dots, color, color)
+        if name in provisional:
+            _dots(axes, provisional[name], color, "white")
     _name_lines(axes, table)
 
 
+def _dots(axes, line: pd.Series, color: str, fill: str) -> None:
+    axes.plot(
+        line.index,
+        line,
+        color=color,
+        linestyle="none",
+        marker="o",
+        markersize=5.5,
+        markerfacecolor=fill,
+        markeredgewidth=1.6,
+        clip_on=False,
+        zorder=3,
+    )
+
+
+def _years(first: int, last: int) -> list:
+    """All years, or for a long period round years together with the first and last one."""
+    step = next(step for step in (1, 5, 10, 20, 50) if (last - first) / step <= 16)
+    between = [year for year in range(first + 1, last) if year % step == 0]
+    return [first, *(year for year in between if min(year - first, last - year) > step / 2), last]
+
+
+def _end(line: pd.Series) -> tuple:
+    """Last value of a line and its text, with the year if the line ends early."""
+    year = line.last_valid_index()
+    if year is None:
+        return None, np.nan, ""
+    return year, line[year], _number(line[year]) + (f" ({year})" if year < line.index[-1] else "")
+
+
+def _label_widths(table: pd.DataFrame, name: str) -> tuple:
+    return _text_width(name, _LABEL, "bold") + (5 if name else 0), _text_width(_end(table[name])[2], _LABEL)
+
+
 def _name_lines(axes, table: pd.DataFrame) -> None:
-    """Name and last value of every line at the right edge, connected to its end and without overlaps."""
-    # The connection has the colour of the line, because two lines can end at the same point.
-    colors = dict(zip(table, _COLORS))
+    """Name and last value of every line at the right edge, without overlaps."""
+    colors = dict(zip(table, zip(_COLORS, _TEXT_COLORS)))
     table = table.dropna(axis="columns", how="all")
-    ends = pd.Series({name: table[name].dropna().iloc[-1] for name in table}).sort_values()
-    bottom, top = axes.get_ylim()
-    gap = 0.062 * (top - bottom)
-    heights = []
-    for value in ends:
-        heights.append(max(value, heights[-1] + gap) if heights else value)
-    # Labels that were pushed beyond the top move down again, together with those below them.
-    limit = top
-    for number in reversed(range(len(heights))):
-        heights[number] = min(heights[number], limit)
-        limit = heights[number] - gap
+    ends = pd.Series({name: _end(table[name])[1] for name in table}).sort_values()
+    left, bottom, right, top = _edges(axes)
+    low, high = axes.get_ylim()
+    heights = _spread(ends.to_numpy(), 13.5 / (top - bottom) * (high - low), low, high)
     for (name, value), height in zip(ends.items(), heights):
-        year = table[name].last_valid_index()
-        text = _number(value) if name == "" else f"{name}  {_number(value)}"
-        if year < table.index[-1]:
-            text += f" ({year})"
+        year, _, text = _end(table[name])
+        line_color, text_color = colors[name]
+        # A label that had to move, or whose line ends early, needs a connection.
+        moved = abs(height - value) / (high - low) * (top - bottom) > 4 or year < table.index[-1]
+        x = 1 + 10 / (right - left)
+        options = {"textcoords": axes.get_yaxis_transform(), "va": "center_baseline", "fontsize": _LABEL}
         axes.annotate(
-            text,
+            name or text,
             (year, value),
-            (1.03, height),
-            textcoords=axes.get_yaxis_transform(),
-            va="center",
-            fontsize=10,
-            color=_INK,
+            (x, height),
+            color=text_color if name else _INK,
+            fontweight="bold" if name else "normal",
             annotation_clip=False,
-            arrowprops={
-                "arrowstyle": "-",
-                "color": colors[name],
-                "linewidth": 1.2,
-                "shrinkA": 1,
-                "shrinkB": 4,
-            },
+            arrowprops=(
+                {"arrowstyle": "-", "color": line_color, "linewidth": 0.8, "shrinkA": 1, "shrinkB": 4}
+                if moved
+                else None
+            ),
+            **options,
         )
+        if name:
+            x += _label_widths(table, name)[0] / (right - left)
+            axes.annotate(text, (year, value), (x, height), color=_INK, annotation_clip=False, **options)
 
 
-def _bars(axes, data: pd.DataFrame, varying: list) -> None:
+def _spread(values, gap: float, low: float, high: float) -> list:
+    """Move sorted values as little as possible, so that they are one gap apart and within the limits."""
+    steps = gap * np.arange(len(values))
+    rest = values - steps
+    count = range(len(values))
+    # The closest sequence that never falls (isotonic regression).
+    rising = [max(min(rest[i : k + 1].mean() for k in count[n:]) for i in count[: n + 1]) for n in count]
+    return list(np.clip(rising, low, max(low, high - steps[-1])) + steps)
+
+
+def _compare(axes, data: pd.DataFrame, varying: list) -> None:
+    """Bars for a single series, dots for two or three."""
     if len(varying) > 2:
         raise ValueError(
             "A chart of one year can compare two of country, technology and source, not all three"
@@ -262,60 +379,101 @@ def _bars(axes, data: pd.DataFrame, varying: list) -> None:
         index=category, columns="name", values="value"
     )
     table = table[names]
-    if len(table) > MAX_CATEGORIES or len(names) > MAX_BARS_PER_CATEGORY:
+    if len(table) > MAX_CATEGORIES or len(names) > MAX_SERIES_PER_CATEGORY:
         raise ValueError(
-            f"The chart would have {len(table)} x {len(names)} bars, but at most {MAX_CATEGORIES} x "
-            f"{MAX_BARS_PER_CATEGORY} are readable. Choose fewer countries, technologies or sources"
+            f"The chart would have {len(table)} x {len(names)} values, but at most {MAX_CATEGORIES} x "
+            f"{MAX_SERIES_PER_CATEGORY} are readable. Choose fewer countries, technologies or sources"
         )
     table = table.loc[table.max(axis=1).sort_values(na_position="first").index]
 
-    height = 0.7 / len(names)
-    fontsize = 9 if len(table) * len(names) <= MAX_CATEGORIES else 7
-    for number, (color, name) in enumerate(zip(_COLORS, names)):
-        positions = [row + 0.35 - height * (number + 0.5) for row in range(len(table))]
-        axes.barh(positions, table[name].fillna(0), height=height * 0.88, color=color, label=name)
-        for position, value in zip(positions, table[name]):
-            text = "no data" if pd.isna(value) else _number(value)
-            _annotate(axes, text, (0 if pd.isna(value) else max(value, 0), position), fontsize)
-    axes.set_yticks(range(len(table)), table.index)
-    axes.tick_params(axis="y", labelcolor=_INK)
-    axes.axvline(0, color=_AXIS, linewidth=0.8)
-    # Every bar has its value, so the axis would only repeat them.
-    axes.set_xticks([])
-    axes.margins(x=0.08, y=0.02)
-    axes.set_position((0.21, 0.14, 0.74, 0.63 if series else 0.70))
-    if series:
-        _legend(axes, len(names))
+    # Few rows stay together at the top instead of filling the image.
+    left, bottom, right, top = _edges(axes)
+    top += 0 if series else 14
+    bottom = max(bottom, top - 30 * len(table))
+    start = left + max(_text_width(name, _LABEL) for name in table.index) + 12
+    _place(axes, start, bottom, right, top)
+    axes.set_ylim(-0.5, len(table) - 0.5)
+    for row, name in enumerate(table.index):
+        _annotate(
+            axes, name, (0, row), (left - start, 0), axes.get_yaxis_transform(), size=_LABEL, color=_INK
+        )
+    (_dot_rows if series else _bar_rows)(axes, table)
+    axes.axvline(0, color=_INK, linewidth=1, zorder=1.5, clip_on=False)
 
 
-def _annotate(axes, text: str, point: tuple, fontsize: int) -> None:
+def _bar_rows(axes, table: pd.DataFrame) -> None:
+    # Every bar has its value, so a scale would only repeat them.
+    values = table.iloc[:, 0]
+    axes.barh(range(len(values)), values.fillna(0), height=0.62, color=_COLORS[0])
+    for row, value in enumerate(values):
+        text, color = ("no data", _SECONDARY) if pd.isna(value) else (_number(value), _INK)
+        _annotate(axes, text, (max(np.nan_to_num(value), 0), row), (6, 0), size=_LABEL, color=color)
+    low, high = min(0, values.min()), max(0, values.max())
+    axes.set_xlim(low, high + 0.09 * (high - low) or 1)
+
+
+def _dot_rows(axes, table: pd.DataFrame) -> None:
+    """Dots on a common scale, and a table with the values. Its header names the colours."""
+    texts = table.map(lambda value: "no data" if pd.isna(value) else _number(value))
+    headers = {name: f"● {name}" for name in table}
+    widths = [
+        max(
+            _text_width(headers[name], _LABEL, "bold"),
+            *(_text_width(text, _LABEL) for text in texts[name]),
+        )
+        for name in table
+    ]
+    left, bottom, right, top = _edges(axes)
+    edge = right - sum(widths) - 18 * len(widths) - 12
+    _place(axes, left, bottom, edge, top)
+    across = axes.get_yaxis_transform()
+    last = len(table) - 0.5
+    ticks, low, high = _ticks(min(0, table.min().min()), max(0, table.max().max()), 4)
+    axes.set_xlim(low, high)
+    axes.set_xticks(ticks)
+    axes.grid(axis="x", color=_GRID, linewidth=0.8)
+    for tick in ticks:
+        _annotate(axes, _number(tick), (tick, last), (0, 5), ha="center", va="baseline")
+    row_height, per_point = (top - bottom) / len(table), (high - low) / (edge - left)
+    axes.hlines(range(len(table)), table.min(axis=1), table.max(axis=1), color=_GRID, linewidth=4)
+    x = 12
+    for number, (name, width) in enumerate(zip(table, widths)):
+        values = table[name]
+        # Dots that would hide each other move apart.
+        close = [(abs(table.iloc[row] - value) < 5 * per_point).sum() > 1 for row, value in enumerate(values)]
+        shift = np.where(close, ((len(widths) - 1) / 2 - number) * min(5 / row_height, 0.28), 0)
+        axes.plot(
+            values,
+            np.arange(len(values)) + shift,
+            color=_COLORS[number],
+            linestyle="none",
+            marker="o",
+            markersize=min(7, 0.5 * row_height),
+            markeredgecolor="white",
+            markeredgewidth=0.8,
+            clip_on=False,
+            zorder=3,
+        )
+        x += 18 + width
+        header = {"size": _LABEL, "weight": "bold", "color": _TEXT_COLORS[number], "va": "baseline"}
+        _annotate(axes, name, (1, last), (x, 5), across, ha="right", **header)
+        start = x - _text_width(headers[name], _LABEL, "bold")
+        _annotate(axes, "●", (1, last), (start, 5), across, **header | {"color": _COLORS[number]})
+        for row, text in enumerate(texts[name]):
+            color = _SECONDARY if text == "no data" else _INK
+            _annotate(axes, text, (1, row), (x, 0), across, ha="right", size=_LABEL, color=color)
+
+
+def _annotate(axes, text: str, point: tuple, offset: tuple, coordinates="data", **style) -> None:
+    """Text at an offset in points."""
+    style = {"va": "center_baseline", "size": _SCALE, "color": _SECONDARY} | style
     axes.annotate(
-        text,
-        point,
-        (6, 0),
-        textcoords="offset points",
-        va="center",
-        fontsize=fontsize,
-        color=_INK,
-        annotation_clip=False,
+        text, point, offset, coordinates, textcoords="offset points", annotation_clip=False, **style
     )
 
 
-def _legend(axes, count: int) -> None:
-    columns = min(count, 4)
-    axes.figure.legend(
-        *axes.get_legend_handles_labels(),
-        loc="upper left",
-        bbox_to_anchor=(0.02, 0.86),
-        ncols=columns,
-        frameon=False,
-        fontsize=9,
-        labelcolor=_SECONDARY,
-        handlelength=1.2,
-    )
-
-
-def _texts(figure, data: pd.DataFrame, citation: list) -> None:
+def _texts(data: pd.DataFrame) -> tuple:
+    """Title and subtitle."""
     titles = _TITLES | _labels(schema.figures(), "figure", "label")
     title = titles[data["metric"].iloc[0]]
     if data["country"].nunique() == 1:
@@ -338,20 +496,7 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
     provisional = sorted(drawn.loc[drawn["provisional"], "year"].unique())
     if provisional:
         subtitle += f", {' and '.join(map(str, provisional))} provisional"
-    _write(figure, title, subtitle, citation)
-
-
-def _write(figure, title: str, subtitle: str, citation: list) -> None:
-    figure.text(0.03, 0.93, title, fontsize=16, fontweight="bold", color=_INK)
-    figure.text(0.03, 0.88, subtitle, fontsize=11 if len(subtitle) < 110 else 9, color=_SECONDARY)
-    figure.text(
-        0.03,
-        0.03,
-        "\n".join(line for text in citation for line in textwrap.wrap(text, 150)),
-        fontsize=8,
-        color=_SECONDARY,
-        linespacing=1.5,
-    )
+    return title, subtitle
 
 
 def _basis(codes) -> str:

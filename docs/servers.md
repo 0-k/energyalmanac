@@ -50,7 +50,8 @@ curl -o germany.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generat
 
 - **CSV files are never cut.** More rows than `limit` give an error, because a file has no place for a note.
 - **Charts are PNG images** with 1920 x 1080 pixels, for a 16:9 slide. They need a single metric. Several years
-  give up to 8 lines, and a single year gives bars.
+  give up to 8 lines, and a single year gives bars, or dots next to a table to compare two or three
+  countries or sources.
 - **Several countries over several years** give only the total of each country if you name no technology, in JSON
   and charts. The `note` says so. For a breakdown, name technologies, or request a single country or year. Shares,
   capacity factors and similar figures, and CSV files, keep all technologies.

@@ -214,7 +214,7 @@ black . && isort . && flake8
 
 ## License
 
-The code is MIT licensed, see [LICENSE](https://github.com/0-k/energyalmanac/blob/master/LICENSE). The data keeps the licence of its source: Ember's
+The code is MIT licensed, see [LICENSE](https://github.com/0-k/energyalmanac/blob/master/LICENSE). The font of the charts, IBM Plex Sans, is under the [SIL Open Font License](https://github.com/0-k/energyalmanac/blob/master/energyalmanac/fonts/OFL.txt). The data keeps the licence of its source: Ember's
 data is [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) and must be attributed. EIA's data is
 in the public domain, and EIA asks for attribution. The LCOE table is adapted from a report of the OECD Nuclear
 Energy Agency under CC-BY-4.0, which requires attribution and a disclaimer. IRENA's data is not included and may not be
