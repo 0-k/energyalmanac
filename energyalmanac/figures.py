@@ -25,6 +25,9 @@ MAIN_TECHNOLOGIES = [
     "other_renewables",
 ]
 
+#: Largest difference between a total and the sum of its technologies, as a share. The rest is rounding.
+_ROUNDING = 0.005
+
 _INDEX = ["country", "technology", "year"]
 
 
@@ -49,6 +52,29 @@ def calculate(
     complete = _calculate(figure, without, countries, years)
     left_out = table["value"].notna() & complete["value"].isna()
     return complete.assign(source_label=complete["source_label"].mask(left_out, completeness.LABEL))
+
+
+def contributions(data: pd.DataFrame) -> pd.DataFrame:
+    """What each technology adds to the change of a total between two years.
+
+    ``data`` holds one country, metric and source for two years, with all technologies. The result has one
+    row per technology, from the largest fall to the largest rise, and the two years as columns together
+    with ``change``. Fossil fuels stay together if the source does not split them.
+    """
+    first, last = sorted(data["year"].unique())
+    table = data.pivot(index="technology", columns="year", values="value")
+    totals = table.reindex(["total"]).loc["total"]
+    if totals.isna().any():
+        raise ValueError(f"There is no total for both {first} and {last}")
+    together = ["fossil" if name == "coal_total" else name for name in MAIN_TECHNOLOGIES]
+    together = [name for name in together if name not in ("gas", "other_fossil")]
+    for names in (MAIN_TECHNOLOGIES, together):
+        # A technology without a value counts as zero if the others already are the total.
+        parts = table.reindex(names).dropna(how="all").fillna(0.0)
+        if ((parts.sum() - totals).abs() <= _ROUNDING * totals.abs()).all():
+            parts = parts[(parts != 0).any(axis=1)]
+            return parts.assign(change=parts[last] - parts[first]).sort_values("change")
+    raise ValueError(f"The technologies do not add up to the total in {first} and {last}")
 
 
 def _calculate(figure: str, data: pd.DataFrame, countries, years) -> pd.DataFrame:

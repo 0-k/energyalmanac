@@ -6,6 +6,8 @@ ea.lcoe(["DEU", "FRA"], "onwind")
 ```
 
 The values also come from the MCP tool `get_lcoe` and the HTTP path `/lcoe`, as JSON, CSV or a chart.
+The format `waterfall` draws the cost parts of a single plant. If they differ from the total, the chart has a step
+"Not itemised".
 
 **Source:** NEA (2026), *The Costs of Generating Electricity 2025*, OECD Publishing, Paris,
 <https://doi.org/10.82155/gg37-nc83>, written with EPRI. The licence is CC-BY-4.0, except for third-party material.
