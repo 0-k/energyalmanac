@@ -27,6 +27,7 @@ emissions per kWh, capacity factors, shares and growth rates.
 - "basis" is the definition of a value, for example net or gross. "mixed" means that it varies, and
   "unknown" that the source does not say.
 - null means that a source reports no value. It is not zero.
+- If a "note" says that fuel data is incomplete, tell the user. Never use such a total for a trend.
 - Technologies form a tree with aggregates and their parts, so never add up all rows.
 - The "reasons" of a comparison are possible causes, not proven ones. If two sources share an upstream
   source, their agreement is not independent confirmation.
@@ -52,6 +53,11 @@ MAX_FIGURE_COUNTRIES = 1500
 MAX_WAIT_SECONDS = 10
 _calculating = threading.Lock()
 
+TOTAL_ONLY = (
+    "Only totals, because several countries and years were requested without a technology. "
+    "For a breakdown, name technologies, or request a single country or year."
+)
+
 allow_restricted = False
 
 # The types also describe the parameters to assistants and in the documentation of the HTTP API.
@@ -64,7 +70,13 @@ Metric = Annotated[
         "emission_intensity, capacity_factor or generation_share. All are in the options"
     ),
 ]
-Technology = Annotated[Codes, Field(description="Technology code or codes from the options, such as solar")]
+Technology = Annotated[
+    Codes,
+    Field(
+        description="Technology code or codes from the options, such as solar. If omitted, several countries "
+        "over several years give only the total, except in CSV files. Otherwise all technologies"
+    ),
+]
 Year = Annotated[
     Union[int, list[int], None], Field(description="Year or years, such as 2024. All years if omitted")
 ]
@@ -201,20 +213,28 @@ def get_statistics(
     else:
         names = query.as_list(source)
     _check_allowed(names)
-    _check_figures(country, metric)
+    _check_figures(country, metric, names)
+    # A CSV file has no place for the note, so it keeps all technologies.
+    total_only = technology is None and format != "csv" and _suits_totals(country, metric, year, names)
+    if total_only:
+        technology = "total"
     if format == "chart":
         from . import chart  # slow to import, and only needed here
 
         if technology is None:
             technology = chart.default_technologies(metric)
-    data = query.get(
+    data = query.lookup(
         country=country, metric=metric, technology=technology, year=year, source=names, unit=unit, top=top
     )
     if format == "chart":
-        return chart.draw(data, _citation(names))
+        lines = [*filter(None, [data.attrs.get("incomplete_short")]), *_citation(names)]
+        return chart.draw(data, lines, provisional={name: _latest_year(name) for name in names})
     if format == "csv":
         return _csv(data, names, limit)
-    return _response(data.drop(columns="release"), names, limit)
+    response = _response(data.drop(columns="release"), names, limit)
+    if total_only:
+        response["note"] = " ".join(filter(None, [TOTAL_ONLY, response.get("note")]))
+    return response
 
 
 @_limited
@@ -285,6 +305,32 @@ def get_lcoe(
     return _response(data.drop(columns=["source", "release"]), [costs.SOURCE], limit)
 
 
+def _suits_totals(country, metric, year, sources: list) -> bool:
+    """Whether a request without a technology is a comparison of countries over time.
+
+    All technologies would be too many rows or lines. Shares and utilisation need the technologies.
+    """
+    if country is None or len(set(query.as_list(country))) < 2:
+        return False
+    if year is not None and len(set(query.as_list(year))) < 2:
+        return False
+    # An unknown source gets its error message from the lookup.
+    if not all(cache.releases(name) and _has_totals(name) for name in sources):
+        return False
+    figures = schema.figures()
+    per_technology = set(figures.loc[figures["chart"] != "total", "figure"])
+    return metric is None or not per_technology & set(query.as_list(metric))
+
+
+def _has_totals(source: str) -> bool:
+    return bool((cache.read(source)["technology"] == "total").any())
+
+
+def _latest_year(source: str) -> int:
+    """The last year of a source, which is provisional."""
+    return int(cache.read(source)["year"].max())
+
+
 def _is_allowed(source: str) -> bool:
     info = schema.source_info().set_index("source")["redistributable"]
     return allow_restricted or info.get(source) != "no"
@@ -296,14 +342,14 @@ def _check_allowed(sources: list) -> None:
             raise ValueError(f"This server does not offer {name!r}, because its terms bar redistribution")
 
 
-def _check_figures(country, metric) -> None:
+def _check_figures(country, metric, sources: list) -> None:
     """Figures are calculated for all years of a country, so many at once need much memory."""
     figures = set(schema.figures()["figure"]).intersection(query.as_list(metric))
     countries = len(schema.countries()) if country is None else len(query.as_list(country))
-    if len(figures) * countries > MAX_FIGURE_COUNTRIES:
+    if len(figures) * countries * len(sources) > MAX_FIGURE_COUNTRIES:
         raise ValueError(
-            f"{len(figures)} calculated figures for {countries} countries are too many at once. "
-            "Choose fewer figures or countries"
+            f"{len(figures)} calculated figures for {countries} countries and {len(sources)} sources are too many at once. "
+            "Choose fewer figures, countries or sources"
         )
 
 
@@ -330,10 +376,15 @@ def _response(data: pd.DataFrame, sources: list, limit: int) -> dict:
         "row_count": len(data),
         "rows": _records(data.head(limit)),
     }
+    notes = []
     if len(data) > limit:
-        response["note"] = f"Cut to the first {limit} of {len(data)} rows. Use more filters to see the rest."
+        notes.append(f"Cut to the first {limit} of {len(data)} rows. Use more filters to see the rest.")
     elif data.empty:
-        response["note"] = data.attrs.get("note", "No data for this combination of filters.")
+        notes.append(data.attrs.get("note", "No data for this combination of filters."))
+    if "incomplete" in data.attrs:
+        notes.append(data.attrs["incomplete"])
+    if notes:
+        response["note"] = " ".join(notes)
     return response
 
 

@@ -35,6 +35,8 @@ ea.get(metric="capacity", technology="solar", year=2024, top=10)
 
 - **A missing input gives a missing result.** This includes the first year of a change and a zero in the
   denominator.
+- **Nothing is calculated from an incomplete total.** Some totals leave out fuels without saying so. See
+  [below](#incomplete-totals).
 - **Emission intensity is lifecycle CO2e**, and only Ember has it. It covers generation in the country, not imports.
 - **Capacity is a year-end value.** Capacity factors and full-load hours therefore use the average of the last two
   year-ends. They still mislead if a plant opened or closed during the year: Germany's nuclear plants closed in
@@ -52,6 +54,30 @@ ea.get(metric="capacity", technology="solar", year=2024, top=10)
 - **The two effects explain a change in emissions by arithmetic**, not by cause. They add up to the change. The
   intensity effect is mostly the mix of technologies.
 - **The latest year is provisional.**
+
+## Incomplete totals
+
+Ember's data for Germany from 1985 to 1989 has only gas, so its "total" is 38.6 TWh in 1989 and 542.3 TWh in 1990.
+energyalmanac looks for such totals. Values that depend on them are `NaN`, and `source_label` is
+`Not calculated: incomplete fuel data`. Python gives a warning, the servers a `note`, and charts a line at the bottom.
+The same applies to sums that energyalmanac adds, such as EIA's total. **Totals that the source reports stay as
+they are**, but also give the warning. In a CSV file, a reported total has no such mark.
+
+A missing technology counts if it is more than 2% of the total and one of these is true:
+
+- The country had it in an earlier year.
+- Fewer than 10% of the countries have a value in that year, but this country has one later.
+- Several technologies of the country start in the same later year.
+
+A single technology that starts later is not reported, because it is usually the first plant, such as coal in Sri
+Lanka in 2011. Its size is estimated with the last value before the gap, or else the first one after it. This affects
+(releases 2026-12-01 and 2026-12-18):
+
+| Source | Countries and years |
+|---|---|
+| Ember | Germany 1985 to 1989, everything but gas. Colombia 2023, bioenergy. |
+| EIA, capacity | 92 countries before 2000, because only the United States has wind, solar, bioenergy or geothermal then. For 60 of them the total is affected, for the others only renewables. United States 2025, bioenergy. |
+| EIA, generation | Afghanistan 2025 and Panama 2024 to 2025, coal. Kazakhstan and Kosovo 2025, wind and solar. Namibia 1990 to 1994 and Palestine 1997 to 1999, fossil fuels. |
 
 ## Checks
 

@@ -51,7 +51,12 @@ curl -o germany.png "http://127.0.0.1:8000/statistics?country=DEU&metric=generat
 - **CSV files are never cut.** More rows than `limit` give an error, because a file has no place for a note.
 - **Charts are PNG images** with 1920 x 1080 pixels, for a 16:9 slide. They need a single metric. Several years
   give up to 8 lines, and a single year gives bars.
-- **Without a technology**, a chart shows nine that add up to the total, or what suits a calculated figure. For lines, the two smallest are added
+- **Several countries over several years** give only the total of each country if you name no technology, in JSON
+  and charts. The `note` says so. For a breakdown, name technologies, or request a single country or year. Shares,
+  capacity factors and similar figures, and CSV files, keep all technologies.
+- **Provisional values** are marked in charts: the latest year of each source has hollow dots and is named below the
+  title.
+- **Otherwise, without a technology**, a chart shows nine that add up to the total, or what suits a calculated figure. For lines, the two smallest are added
   up, and the label names both.
 - **Gaps are not zero.** A missing year is a gap in the line, and a missing bar says "no data".
 
@@ -105,7 +110,7 @@ They keep one request, or many at once, from blocking the server or filling its 
 | Rows of an answer | 1,000 |
 | Values of one filter | 300 different ones, each up to 100 characters |
 | Size of a comparison | 2,000 country-years, such as all countries for one year or one country for all years |
-| Calculated figures | 1,500 figures times countries, such as 5 for all countries |
+| Calculated figures | 1,500 figures times countries times sources, such as 6 for all countries from one source |
 | Calculations at the same time | 1. Others wait up to 10 seconds, and then get status 503 |
 | Open connections | 100 |
 | Size of an MCP request | 64 KiB |

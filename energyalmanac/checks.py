@@ -48,9 +48,9 @@ def check(country=None, year=None, source: str = "ember", release: Optional[str]
     """
     if not isinstance(source, str):
         raise TypeError(f"check needs one source, got {source!r}")
-    selected = query.get(country=country, year=year, source=source, release=release)
+    selected = query.lookup(country=country, year=year, source=source, release=release)
     # The checks need other years and countries for context, so they run on everything.
-    findings = run(query.get(source=source, release=release))
+    findings = run(query.lookup(source=source, release=release))
     wanted = findings["country"].isin(selected["country"]) & findings["year"].isin(selected["year"])
     return findings[wanted].reset_index(drop=True)
 

@@ -7,6 +7,7 @@ image, so that they stay with it when it is copied.
 import io
 import textwrap
 import threading
+from typing import Optional
 
 import pandas as pd
 from matplotlib.figure import Figure
@@ -56,13 +57,14 @@ def default_technologies(metric) -> list:
     return [name for name in MAIN_TECHNOLOGIES if name not in left_out]
 
 
-def draw(data: pd.DataFrame, citation: list) -> bytes:
+def draw(data: pd.DataFrame, citation: list, provisional: Optional[dict] = None) -> bytes:
     """PNG of a table from :func:`energyalmanac.get`, which must hold a single metric.
 
-    ``citation`` is a list of lines for the bottom of the image.
+    ``citation`` is a list of lines for the bottom of the image. ``provisional`` has the provisional year of
+    each source, which gets hollow dots and is named below the title.
     """
     with _DRAWING:
-        return _draw(data, citation)
+        return _draw(data.assign(provisional=data["year"] == data["source"].map(provisional or {})), citation)
 
 
 def _draw(data: pd.DataFrame, citation: list) -> bytes:
@@ -166,7 +168,8 @@ def _lines(axes, data: pd.DataFrame, varying: list) -> None:
         )
     # A missing year is a gap in the line, not zero.
     years = range(data["year"].min(), data["year"].max() + 1)
-    table = data.assign(name=names).pivot(index="year", columns="name", values="value").reindex(years)[order]
+    data = data.assign(name=names)
+    table = data.pivot(index="year", columns="name", values="value").reindex(years)[order]
     for color, name in zip(_COLORS, order):
         # The dots also show single years between gaps.
         axes.plot(
@@ -178,6 +181,19 @@ def _lines(axes, data: pd.DataFrame, varying: list) -> None:
             marker="o",
             markersize=4,
             clip_on=False,
+        )
+        hollow = data[data["provisional"] & (data["name"] == name)]
+        axes.plot(
+            hollow["year"],
+            hollow["value"],
+            color=color,
+            linestyle="none",
+            marker="o",
+            markersize=5,
+            markerfacecolor="white",
+            markeredgewidth=1.5,
+            clip_on=False,
+            zorder=3,
         )
 
     low, high = min(0, table.min().min()), max(0, table.max().max())
@@ -306,7 +322,8 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
         title += f" in {data['country'].iloc[0]}"
     if data["technology"].nunique() == 1 and data["technology"].iloc[0] != "Total":
         title += f": {data['technology'].iloc[0].lower()}"
-    first, last = data["year"].min(), data["year"].max()
+    drawn = data[data["value"].notna()]
+    first, last = drawn["year"].min(), drawn["year"].max()
     title += f", {first}" if first == last else f", {first}–{last}"
     bases = {source: _basis(rows["basis"].unique()) for source, rows in data.groupby("source", sort=False)}
     if len(set(bases.values())) == 1:
@@ -315,8 +332,13 @@ def _texts(figure, data: pd.DataFrame, citation: list) -> None:
         basis = ", ".join(f"{source}: {text}" for source, text in bases.items())
     if (data["status"] == "derived").all():
         # The label has the formula. Upper case only at its start.
-        basis = f"{data['source_label'].iloc[0].lower()}; {basis}"
-    _write(figure, title, f"{data['unit'].iloc[0]} ({basis})".strip(), citation)
+        label = drawn["source_label"].iloc[0]
+        basis = f"{label.lower()}; {basis}"
+    subtitle = f"{data['unit'].iloc[0]} ({basis})".strip()
+    provisional = sorted(drawn.loc[drawn["provisional"], "year"].unique())
+    if provisional:
+        subtitle += f", {' and '.join(map(str, provisional))} provisional"
+    _write(figure, title, subtitle, citation)
 
 
 def _write(figure, title: str, subtitle: str, citation: list) -> None:

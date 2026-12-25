@@ -88,7 +88,7 @@ def serve(
         access_log: Log every request with the address of the client.
     """
     # The answers say so themselves, and in the log it would only be noise.
-    warnings.filterwarnings("ignore", message="No data for this combination")
+    warnings.filterwarnings("ignore", message="No data for this combination|Incomplete fuel data")
     uvicorn.run(
         app if rate_limit is None else RateLimit(app, rate_limit),
         host=host,

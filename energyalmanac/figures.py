@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from energyunits import Quantity
 
-from . import schema
+from . import completeness, schema
 
 #: Together they are the total, without counting anything twice.
 MAIN_TECHNOLOGIES = [
@@ -29,14 +29,29 @@ _INDEX = ["country", "technology", "year"]
 
 
 def calculate(
-    figure: str, data: pd.DataFrame, countries: Optional[list], years: Optional[list]
+    figure: str,
+    data: pd.DataFrame,
+    countries: Optional[list],
+    years: Optional[list],
+    gaps: Optional[pd.DataFrame] = None,
 ) -> pd.DataFrame:
     """Rows of one figure in the schema of the statistics.
 
     ``data`` holds the statistics of one source, with all years and technologies of the countries.
     ``years`` are the requested years, or ``None`` for all. Growth rates need them, because they cover the
-    time from the first to the last one.
+    time from the first to the last one. Values that depend on one of the incomplete totals in ``gaps`` are
+    missing, and their label says so.
     """
+    table = _calculate(figure, data, countries, years)
+    if gaps is None or gaps.empty:
+        return table
+    without = data.assign(value=data["value"].mask(completeness.matches(data, gaps)))
+    complete = _calculate(figure, without, countries, years)
+    left_out = table["value"].notna() & complete["value"].isna()
+    return complete.assign(source_label=complete["source_label"].mask(left_out, completeness.LABEL))
+
+
+def _calculate(figure: str, data: pd.DataFrame, countries, years) -> pd.DataFrame:
     inputs = _Inputs(data)
     kind, metric = _KINDS[figure]
     if kind is _growth:
