@@ -99,12 +99,13 @@ TableFormat = Annotated[
     Field(description="json, or csv for a file in which every row has its citation"),
 ]
 Format = Annotated[
-    Literal["json", "csv", "chart", "waterfall"],
+    Literal["json", "csv", "chart", "waterfall", "changes"],
     Field(
         description="json, csv for a file in which every row has its citation, or a PNG image. A chart needs "
         "a single metric: several years give lines, one year gives bars or dots. A waterfall shows which "
         "technologies explain the change between two years. It needs one country, one of capacity, "
-        "generation or emissions, exactly two years and no technology"
+        "generation or emissions, exactly two years and no technology. The format changes is a waterfall "
+        "without the bars of the two totals, for changes that are small next to them, such as in one year"
     ),
 ]
 LcoeTechnology = Annotated[
@@ -219,8 +220,8 @@ def get_statistics(
         names = query.as_list(source)
     _check_allowed(names)
     _check_figures(country, metric, names)
-    if format == "waterfall":
-        return _draw_change(country, metric, technology, year, names, unit, top)
+    if format in ("waterfall", "changes"):
+        return _draw_change(country, metric, technology, year, names, unit, top, format == "waterfall")
     # A CSV file has no place for the note, so it keeps all technologies.
     total_only = technology is None and format != "csv" and _suits_totals(country, metric, year, names)
     if total_only:
@@ -316,7 +317,7 @@ def get_lcoe(
     return _response(data.drop(columns=["source", "release"]), [costs.SOURCE], limit)
 
 
-def _draw_change(country, metric, technology, year, sources: list, unit, top) -> bytes:
+def _draw_change(country, metric, technology, year, sources: list, unit, top, with_totals: bool) -> bytes:
     """Waterfall chart of the change between two years."""
     single = [None if value is None else set(query.as_list(value)) for value in (country, metric, sources)]
     if (
@@ -338,7 +339,8 @@ def _draw_change(country, metric, technology, year, sources: list, unit, top) ->
         raise ValueError(f"No waterfall, because it would be wrong. {data.attrs['incomplete_short']}")
     if data["year"].nunique() != 2:
         raise ValueError(f"A waterfall needs data for both years. {data.attrs.get('note', '')}".strip())
-    return chart.draw_change(data, _citation(sources), provisional=_latest_year(sources[0]))
+    provisional = _latest_year(sources[0])
+    return chart.draw_change(data, _citation(sources), provisional, with_totals)
 
 
 def _suits_totals(country, metric, year, sources: list) -> bool:

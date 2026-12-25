@@ -221,7 +221,7 @@ CHANGE = {"country": "DEU", "metric": "generation", "year": [2023, 2024]}
 def test_waterfall_explains_the_change(both, monkeypatch):
     drawn = []
     waterfall = chart._waterfall
-    monkeypatch.setattr(chart, "_waterfall", lambda *values: drawn.append(values) or waterfall(*values))
+    monkeypatch.setattr(chart, "_waterfall", lambda *a, **k: drawn.append(a) or waterfall(*a, **k))
     titles = []
     canvas = chart._canvas
     monkeypatch.setattr(chart, "_canvas", lambda *texts: titles.append(texts) or canvas(*texts))
@@ -297,3 +297,22 @@ def test_countries_in_a_title():
         "Germany": "Germany",
     }
     assert {name: chart._in_sentence(name) for name in expected} == expected
+
+
+def test_changes_leave_out_the_bars_of_the_totals(monkeypatch):
+    drawn, subtitles = [], []
+    waterfall, canvas = chart._waterfall, chart._canvas
+    monkeypatch.setattr(chart, "_waterfall", lambda *a, **k: drawn.append(a) or waterfall(*a, **k))
+    monkeypatch.setattr(chart, "_canvas", lambda *texts: subtitles.append(texts[1]) or canvas(*texts))
+    # The levels fall below zero, and so does the total change.
+    data = parts(total=(100.0, 95.0), coal_total=(80.0, 60.0), solar=(20.0, 35.0))
+    assert chart.draw_change(data, ["synthetic"], 2024, with_totals=False).startswith(b"\x89PNG")
+    ((axes, ends, steps),) = drawn
+    assert ends == [("Total change", -5, True)] and steps.to_dict() == {"Coal": -20, "Solar": 15}
+    assert axes.get_ylim() == (-20, 0)
+    assert "2024 provisional. Total: 100.0 in 2020, 95.0 in 2024" in subtitles[0]
+    assert {"−20.0", "+15.0", "−5.0"} <= {text.get_text() for text in axes.texts}
+
+
+def test_changes_through_the_service(both):
+    assert service.get_statistics(**CHANGE, format="changes").startswith(b"\x89PNG")
